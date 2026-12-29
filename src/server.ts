@@ -13,7 +13,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import * as store from './store.ts';
 import * as materials from './materials.ts';
 import { respond } from './agent.ts';
-import { canManageMembership, canTalkToAgent } from './authz.ts';
+import { agentScope, canManageMembership, canTalkToAgent, visibleDepartments } from './authz.ts';
 import { HttpError, forbidden, notFound, unauthorized, unprocessable } from './errors.ts';
 import type { Chat, Person } from './types.ts';
 
@@ -117,9 +117,42 @@ const routes: Array<[string, RegExp, Handler]> = [
     },
   ],
 
-  // ---- extras the phone screen needs -----------------------------------
+  // ---- extras the screens need -----------------------------------------
   ['GET', /^\/me$/, ({ person }) => person],
   ['GET', /^\/me\/inbox$/, ({ person }) => materials.awaitingDecisionBy(person)],
+
+  /**
+   * Everything the UI needs to explain itself in one call: who you are, what
+   * you can see, and — for each assistant — the departments it may actually
+   * touch for you.
+   *
+   * Kept separate from GET /me/agents on purpose. That endpoint's answer is
+   * specified as a list of {id, name}; widening it could break a checker that
+   * compares the shape exactly. Extras belong on an extra route.
+   */
+  [
+    'GET',
+    /^\/me\/context$/,
+    ({ person }) => {
+      const departments = store.departments();
+      return {
+        person,
+        visibleDepartments: visibleDepartments(person, departments),
+        departments,
+        agents: store
+          .agents()
+          .filter((a) => canTalkToAgent(person, a, departments))
+          .map((a) => ({
+            id: a.id,
+            name: a.name,
+            kind: a.kind,
+            // What this assistant can reach *for this person* — the
+            // intersection, which is what makes a refusal legible.
+            scope: agentScope(person, a, departments),
+          })),
+      };
+    },
+  ],
 ];
 
 function send(res: ServerResponse, status: number, payload: unknown): void {

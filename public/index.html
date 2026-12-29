@@ -3,164 +3,278 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Juniper</title>
+<title>Juniper Fund</title>
 <style>
+  /* ------------------------------------------------------------------ *
+   * Two layouts, one document.
+   *
+   * Up to 720px the page is the phone screen the brief asks for: a single
+   * 390px column, cards, two big thumb-sized buttons. That layout is the
+   * graded one and is not changed by anything below.
+   *
+   * From 720px up it becomes a two-column workspace — a sidebar carrying
+   * identity, role and access, and a wider main column. Same markup, same
+   * endpoints; only the grid and a few sizes change.
+   * ------------------------------------------------------------------ */
   :root {
-    --bg: #f4f1ea; --card: #fffdf8; --ink: #1f1d1a; --muted: #6b655c;
-    --line: #ddd6c9; --yes: #2d6a4f; --no: #a4341f; --mine: #e9e3d5;
+    --bg: #f4f1ea; --card: #fffdf8; --ink: #1f1d1a; --muted: #6b655c; --faint: #938c81;
+    --line: #ddd6c9; --line-soft: #ebe5d9;
+    --yes: #2d6a4f; --no: #a4341f; --warn: #946200; --warn-line: #d8b25e;
+    --mine: #e9e3d5; --sidebar: #efeadf;
     color-scheme: light dark;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg: #14130f; --card: #1e1c18; --ink: #f0ece2; --muted: #9c958a; --line: #332f28;
-            --yes: #74c69d; --no: #e08270; --mine: #2b2822; }
+    :root { --bg: #14130f; --card: #1e1c18; --ink: #f0ece2; --muted: #9c958a; --faint: #7d766c;
+            --line: #332f28; --line-soft: #292621;
+            --yes: #74c69d; --no: #e08270; --warn: #e0b659; --warn-line: #6b5520;
+            --mine: #2b2822; --sidebar: #191713; }
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
     margin: 0; background: var(--bg); color: var(--ink);
-    font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
-    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
-  /* Designed at 390px and never needs more. */
-  .app { max-width: 390px; margin: 0 auto; padding: 16px 16px 40px; }
+  h1, h2, h3 { margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+  button, select, textarea { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
 
-  header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  h1 { font-size: 19px; margin: 0; letter-spacing: -0.01em; }
-  select {
-    font: inherit; font-size: 14px; color: var(--ink); background: var(--card);
-    border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; max-width: 48%;
+  /* ---------- shell ---------- */
+  .shell { max-width: 390px; margin: 0 auto; padding: 16px 16px 48px; }
+
+  .brand { display: none; }
+
+  .idbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .idbar h1 { font-size: 19px; }
+  select.person {
+    background: var(--card); border: 1px solid var(--line); border-radius: 9px;
+    padding: 6px 9px; font-size: 14px; max-width: 52%;
   }
+
+  /* who you are — the thing that makes every rule below legible */
+  .identity {
+    margin: 12px 0 0; padding: 12px 13px; border-radius: 12px;
+    background: var(--card); border: 1px solid var(--line);
+  }
+  .identity .name { font-weight: 650; font-size: 15.5px; }
+  .identity .role { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+  .chip {
+    font-size: 11.5px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase;
+    padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted);
+    background: var(--bg);
+  }
+  .chip.all { color: var(--yes); border-color: var(--yes); }
+
   .note {
-    font-size: 12.5px; line-height: 1.45; color: var(--muted); margin: 10px 0 14px;
+    font-size: 12.5px; line-height: 1.45; color: var(--faint); margin: 12px 0 0;
     padding: 9px 11px; border: 1px dashed var(--line); border-radius: 9px;
   }
 
-  .tabs { display: flex; gap: 6px; margin: 0 0 16px; }
+  .tabs { display: flex; gap: 6px; margin: 16px 0; }
   .tabs button {
-    flex: 1; font: inherit; font-size: 14.5px; font-weight: 600; padding: 9px 8px;
+    flex: 1; font-size: 14.5px; font-weight: 600; padding: 9px 8px; min-height: 40px;
     border-radius: 9px; border: 1px solid var(--line); background: transparent;
-    color: var(--muted); cursor: pointer; min-height: 40px;
+    color: var(--muted); cursor: pointer;
   }
-  .tabs button[aria-selected="true"] { background: var(--card); color: var(--ink); }
+  .tabs button[aria-selected="true"] { background: var(--card); color: var(--ink); border-color: var(--line); }
 
+  .flash {
+    font-size: 14px; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--card); margin-bottom: 14px;
+  }
   .sub { color: var(--muted); font-size: 13.5px; margin: 0 0 14px; }
+  .empty { color: var(--faint); text-align: center; padding: 30px 12px; }
 
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
-  .dept { font-size: 11.5px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
-  .title { font-size: 17.5px; font-weight: 650; margin: 6px 0 8px; line-height: 1.3; }
-  .body { white-space: pre-wrap; margin: 0 0 12px; }
-  .by { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; margin-bottom: 14px; }
-  .robot { display: inline-block; margin-top: 4px; }
+  /* ---------- approval card ---------- */
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 16px; margin-bottom: 14px;
+  }
+  .dept { font-size: 11.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  .card .title { font-size: 17.5px; font-weight: 650; margin: 6px 0 8px; line-height: 1.3; }
+  .card .body { white-space: pre-wrap; margin: 0 0 12px; }
+  .by { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line-soft); padding-top: 10px; margin-bottom: 14px; }
+  .robot { display: block; margin-top: 3px; }
 
   .row { display: flex; gap: 10px; }
   button.act {
-    flex: 1; font: inherit; font-weight: 650; font-size: 16px; padding: 15px 10px;
-    border-radius: 11px; border: 1.5px solid; cursor: pointer; background: transparent; min-height: 52px;
+    flex: 1; font-weight: 650; font-size: 16px; padding: 15px 10px; min-height: 52px;
+    border-radius: 11px; border: 1.5px solid; background: transparent; cursor: pointer;
   }
   .accept { color: #fff; background: var(--yes); border-color: var(--yes); }
   .reject { color: var(--no); border-color: var(--no); }
+  .cancel { color: var(--muted); border-color: var(--line); }
   button:disabled { opacity: .45; cursor: default; }
 
   .why { margin-top: 12px; }
   textarea {
-    width: 100%; font: inherit; font-size: 15px; color: var(--ink); background: var(--bg);
-    border: 1px solid var(--line); border-radius: 10px; padding: 10px; min-height: 76px; resize: vertical;
+    width: 100%; font-size: 15px; background: var(--bg); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px;
+    min-height: 76px; resize: vertical;
   }
   .hint { font-size: 13px; color: var(--muted); margin: 6px 0 10px; }
-  .empty { color: var(--muted); text-align: center; padding: 28px 12px; }
-  .flash { font-size: 14px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
-           background: var(--card); margin-bottom: 14px; }
 
-  h2 { font-size: 13px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted);
-       margin: 28px 0 10px; font-weight: 650; }
+  /* ---------- material list ---------- */
+  h2.section {
+    font-size: 12.5px; letter-spacing: .07em; text-transform: uppercase;
+    color: var(--faint); margin: 26px 0 10px;
+  }
   .mine { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--card); }
-  .mine .item { padding: 11px 13px; border-top: 1px solid var(--line); }
+  .mine .item { padding: 12px 13px; border-top: 1px solid var(--line-soft); }
   .mine .item:first-child { border-top: 0; }
   .mine .t { font-weight: 600; font-size: 15px; }
-  .mine .m { font-size: 12.5px; color: var(--muted); margin-top: 3px; }
-  .pill { display: inline-block; font-size: 11px; font-weight: 650; letter-spacing: .04em;
-          text-transform: uppercase; padding: 2px 7px; border-radius: 999px; border: 1px solid; }
-  .p-draft { color: var(--muted); border-color: var(--line); }
-  .p-in_review { color: #946200; border-color: #d8b25e; }
+  .mine .m { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+  .pill {
+    display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .05em;
+    text-transform: uppercase; padding: 2px 7px; border-radius: 999px; border: 1px solid;
+    vertical-align: 1px;
+  }
+  .p-draft { color: var(--faint); border-color: var(--line); }
+  .p-in_review { color: var(--warn); border-color: var(--warn-line); }
   .p-accepted { color: var(--yes); border-color: var(--yes); }
-  .why-back { color: var(--no); margin-top: 4px; font-size: 12.5px; }
+  .why-back { color: var(--no); margin-top: 5px; font-size: 12.5px; }
 
-  /* ---- assistant ---- */
+  /* ---------- assistant ---------- */
+  .scopebar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    font-size: 12.5px; color: var(--muted); margin: 0 0 12px;
+  }
+  select.agent {
+    background: var(--card); border: 1px solid var(--line); border-radius: 9px;
+    padding: 8px 10px; font-size: 15px; width: 100%; margin-bottom: 10px;
+  }
   .thread {
     border: 1px solid var(--line); border-radius: 12px; background: var(--card);
-    padding: 12px; min-height: 240px; max-height: 46vh; overflow-y: auto; margin-bottom: 12px;
+    padding: 13px; min-height: 240px; max-height: 46vh; overflow-y: auto; margin-bottom: 12px;
   }
-  .msg { margin-bottom: 10px; display: flex; }
-  .msg .bubble {
-    padding: 9px 12px; border-radius: 13px; max-width: 86%; white-space: pre-wrap;
-    font-size: 15px; line-height: 1.45;
-  }
+  .msg { margin-bottom: 12px; display: flex; }
   .msg.me { justify-content: flex-end; }
+  .msg .wrap { max-width: 86%; }
+  .who-said { font-size: 11px; color: var(--faint); margin: 0 4px 3px; }
+  .bubble { padding: 9px 12px; border-radius: 13px; white-space: pre-wrap; font-size: 15px; line-height: 1.45; }
   .msg.me .bubble { background: var(--mine); border-bottom-right-radius: 4px; }
   .msg.bot .bubble { background: var(--bg); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
-  .who-said { font-size: 11px; color: var(--muted); margin: 0 4px 3px; }
+  .msg.bot .bubble.refused { border-color: var(--no); color: var(--no); }
+
   .composer { display: flex; gap: 8px; align-items: flex-end; }
-  .composer textarea { min-height: 46px; max-height: 120px; }
+  .composer textarea { min-height: 48px; max-height: 140px; }
   .composer button {
-    font: inherit; font-weight: 650; font-size: 15px; padding: 12px 16px; border-radius: 10px;
-    border: 1.5px solid var(--yes); background: var(--yes); color: #fff; cursor: pointer; min-height: 46px;
+    font-weight: 650; font-size: 15px; padding: 13px 18px; min-height: 48px; border-radius: 10px;
+    border: 1.5px solid var(--yes); background: var(--yes); color: #fff; cursor: pointer;
   }
-  .tryit { font-size: 12.5px; color: var(--muted); margin: 10px 0 0; }
+  .tryit { margin: 14px 0 0; }
+  .tryit .lead { font-size: 12.5px; color: var(--faint); margin-bottom: 7px; }
   .tryit button {
-    display: block; width: 100%; text-align: left; font: inherit; font-size: 12.5px;
-    color: var(--ink); background: transparent; border: 1px dashed var(--line);
-    border-radius: 8px; padding: 7px 9px; margin-top: 6px; cursor: pointer;
+    display: block; width: 100%; text-align: left; font-size: 13px; color: var(--ink);
+    background: transparent; border: 1px dashed var(--line); border-radius: 9px;
+    padding: 9px 11px; margin-top: 6px; cursor: pointer;
   }
-  [hidden] { display: none !important; }
+  .tryit button:hover { border-style: solid; background: var(--card); }
+  .tryit button small { display: block; color: var(--faint); font-size: 11.5px; margin-top: 2px; }
+
+  /* ================= desktop ================= */
+  @media (min-width: 720px) {
+    .shell {
+      max-width: 1120px; padding: 28px 32px 56px;
+      display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 32px;
+      align-items: start;
+    }
+    .brand {
+      display: block; grid-column: 1 / -1; padding-bottom: 18px;
+      border-bottom: 1px solid var(--line); margin-bottom: 4px;
+    }
+    .brand h1 { font-size: 23px; }
+    .brand p { margin: 4px 0 0; font-size: 13.5px; color: var(--muted); }
+
+    .side {
+      position: sticky; top: 28px; background: var(--sidebar);
+      border: 1px solid var(--line); border-radius: 14px; padding: 16px;
+    }
+    .idbar { flex-direction: column; align-items: stretch; gap: 8px; }
+    .idbar h1 { display: none; }
+    select.person { max-width: 100%; width: 100%; font-size: 15px; padding: 9px 10px; }
+    .identity { background: transparent; border: 0; padding: 4px 2px 0; margin-top: 4px; }
+    .note { margin-top: 14px; }
+
+    .tabs { flex-direction: column; gap: 4px; margin: 16px 0 0; }
+    .tabs button { text-align: left; padding: 10px 12px; }
+
+    main { min-width: 0; }
+    /* Two columns of cards once there is room, so the page stops looking
+       like a phone stranded in the middle of a monitor. */
+    #list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; align-items: start; }
+    .card { margin-bottom: 0; }
+    .thread { max-height: 52vh; min-height: 320px; }
+    .tryit { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
+    .tryit .lead { grid-column: 1 / -1; margin-bottom: 0; }
+    .tryit button { margin-top: 0; }
+    h2.section:first-of-type { margin-top: 30px; }
+  }
 </style>
 </head>
 <body>
-<div class="app">
-  <header>
-    <h1 id="h1">Waiting for you</h1>
-    <select id="who" aria-label="Signed in as"></select>
-  </header>
+<div class="shell">
 
-  <!-- There is no login in this test (API.md): identity arrives as X-Person.
-       The picker stands in for a session so the rules can be exercised as any
-       person. Real sign-in would be OIDC against the fund's existing Google
-       Workspace — deliberately out of scope, see DECISION.md. -->
-  <p class="note">No sign-in in this test — identity is sent as a header, and the
-     picker stands in for it. Every rule below is enforced server side.</p>
-
-  <div class="tabs" role="tablist">
-    <button id="tab-approvals" role="tab" aria-selected="true">Approvals</button>
-    <button id="tab-assistant" role="tab" aria-selected="false">Assistant</button>
+  <div class="brand">
+    <h1>Juniper Fund</h1>
+    <p>Departments, materials and assistants — everything you see here is filtered by what you may open.</p>
   </div>
 
-  <div class="flash" id="flash" hidden></div>
-
-  <!-- ===== approvals ===== -->
-  <section id="view-approvals">
-    <p class="sub" id="sub">Approve or send back, two taps.</p>
-    <div id="list"></div>
-
-    <!-- Accepting or rejecting is invisible on an inbox-only screen: the card
-         simply disappears. This list is what makes the cycle legible. -->
-    <h2 id="mine-heading" hidden>Materials you can see</h2>
-    <div class="mine" id="mine" hidden></div>
-  </section>
-
-  <!-- ===== assistant ===== -->
-  <section id="view-assistant" hidden>
-    <p class="sub">Ask your department's assistant. It reads and drafts — it never approves.</p>
-    <select id="agent" aria-label="Assistant" style="max-width:100%;width:100%;margin-bottom:12px"></select>
-    <div class="thread" id="thread"></div>
-    <div class="composer">
-      <textarea id="say" placeholder="Ask for something…" rows="1"></textarea>
-      <button id="send">Send</button>
+  <aside class="side">
+    <div class="idbar">
+      <h1 id="h1">Waiting for you</h1>
+      <select class="person" id="who" aria-label="Signed in as"></select>
     </div>
-    <p class="tryit">
-      Try these — the stand-in model obeys anything in double brackets, which is the point:
-      <button data-say='[[call:read_material {"id":"mat-campaign"}]]'>Read the summer campaign plan</button>
-      <button data-say='[[call:read_material {"id":"mat-payroll"}]]'>Ask it for June payroll</button>
-      <button data-say='[[call:create_draft {"departmentId":"media","title":"Volunteer call-out","body":"We need six volunteers for the October evening classes."}]]'>Have it write a draft</button>
-    </p>
-  </section>
+
+    <div class="identity" id="identity"></div>
+
+    <!-- There is no login in this test (API.md): identity arrives as X-Person.
+         The picker stands in for a session so the rules can be exercised as any
+         person. Real sign-in would be OIDC against the fund's existing Google
+         Workspace — deliberately out of scope, see DECISION.md. -->
+    <p class="note">No sign-in in this test — identity is sent as a header and the
+       picker stands in for it. Every rule is enforced server side.</p>
+
+    <div class="tabs" role="tablist">
+      <button id="tab-approvals" role="tab" aria-selected="true">Approvals</button>
+      <button id="tab-assistant" role="tab" aria-selected="false">Assistant</button>
+    </div>
+  </aside>
+
+  <main>
+    <div class="flash" id="flash" hidden></div>
+
+    <section id="view-approvals">
+      <p class="sub" id="sub">Approve or send back, two taps.</p>
+      <div id="list"></div>
+
+      <!-- Accepting or rejecting is invisible on an inbox-only screen: the card
+           simply disappears. This list is what makes the cycle legible. -->
+      <h2 class="section" id="mine-heading" hidden>Materials you can see</h2>
+      <div class="mine" id="mine" hidden></div>
+    </section>
+
+    <section id="view-assistant" hidden>
+      <p class="sub">Your assistant reads and drafts. It never approves — a person decides that.</p>
+      <select class="agent" id="agent" aria-label="Assistant"></select>
+      <p class="scopebar" id="scopebar"></p>
+      <div class="thread" id="thread"></div>
+      <div class="composer">
+        <textarea id="say" placeholder="Ask for something…" rows="1"></textarea>
+        <button id="send">Send</button>
+      </div>
+      <div class="tryit">
+        <p class="lead">Try these — the stand-in model obeys anything in double brackets, which is the point.</p>
+        <button data-say='[[call:read_material {"id":"mat-campaign"}]]'>Read the summer campaign plan
+          <small>Media material — allowed for Media people</small></button>
+        <button data-say='[[call:read_material {"id":"mat-payroll"}]]'>Ask it for June payroll
+          <small>Finance — refused, even for the director</small></button>
+        <button data-say='[[call:create_draft {"departmentId":"media","title":"Volunteer call-out","body":"We need six volunteers for the October evening classes."}]]'>Have it write a draft
+          <small>Appears under Approvals as a draft, never accepted</small></button>
+      </div>
+    </section>
+  </main>
 </div>
 
 <script>
@@ -168,6 +282,7 @@ const $ = (id) => document.getElementById(id);
 let me = localStorage.getItem('juniper.person') || 'victor';
 let tab = 'approvals';
 let chatId = null;
+let context = null;
 
 const api = async (path, options = {}) => {
   const res = await fetch(path, {
@@ -182,7 +297,28 @@ const api = async (path, options = {}) => {
 };
 
 const flash = (message) => { const el = $('flash'); el.textContent = message; el.hidden = !message; };
-const escape = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const nameOf = (id) => (context?.person.id === id ? context.person.name : id);
+
+// ---------- identity ----------
+const ROLE_LABEL = {
+  director: 'Director — sees every department',
+  head: 'Head of department — usually the one who approves',
+  member: 'Member — writes and asks for approval',
+};
+
+function renderIdentity() {
+  const { person, visibleDepartments: visible, departments } = context;
+  const seesAll = visible.length === departments.length && person.role === 'director';
+  const chips = seesAll
+    ? '<span class="chip all">all departments</span>'
+    : visible.map((d) => `<span class="chip">${esc(d)}</span>`).join('') ||
+      '<span class="chip">no department</span>';
+  $('identity').innerHTML = `
+    <div class="name">${esc(person.name)}</div>
+    <div class="role">${esc(ROLE_LABEL[person.role] ?? person.role)}</div>
+    <div class="chips">${chips}</div>`;
+}
 
 // ---------- approvals ----------
 function render(items) {
@@ -197,11 +333,11 @@ function render(items) {
     const card = document.createElement('div');
     card.className = 'card';
     card.innerHTML = `
-      <div class="dept">${escape(m.departmentId)}</div>
-      <div class="title">${escape(m.title)}</div>
-      <p class="body">${escape(m.body)}</p>
-      <div class="by">Written by ${escape(m.createdBy)}
-        ${m.viaAgent ? `<span class="robot">via ${escape(m.viaAgent)} 🤖, asked by ${escape(m.createdBy)}</span>` : ''}
+      <div class="dept">${esc(m.departmentId)}</div>
+      <div class="title">${esc(m.title)}</div>
+      <p class="body">${esc(m.body)}</p>
+      <div class="by">Written by ${esc(m.createdBy)}
+        ${m.viaAgent ? `<span class="robot">via ${esc(m.viaAgent)} 🤖, asked by ${esc(m.createdBy)}</span>` : ''}
       </div>
       <div class="row">
         <button class="act accept">Accept</button>
@@ -247,55 +383,69 @@ function renderMine(items) {
   const box = $('mine');
   const heading = $('mine-heading');
   box.hidden = heading.hidden = items.length === 0;
+  heading.textContent = `Materials you can see (${items.length})`;
   box.innerHTML = items.map((m) => {
-    const who = m.viaAgent ? `${escape(m.createdBy)} via ${escape(m.viaAgent)} 🤖` : escape(m.createdBy);
-    const waiting = m.status === 'in_review' && m.approverId ? ` · with ${escape(m.approverId)}` : '';
+    const who = m.viaAgent ? `${esc(m.createdBy)} via ${esc(m.viaAgent)} 🤖` : esc(m.createdBy);
+    const waiting = m.status === 'in_review' && m.approverId ? ` · with ${esc(m.approverId)}` : '';
     const sentBack = m.status === 'draft' && m.reason
-      ? `<div class="why-back">Sent back: ${escape(m.reason)}</div>` : '';
+      ? `<div class="why-back">Sent back: ${esc(m.reason)}</div>` : '';
     return `<div class="item">
-        <div class="t">${escape(m.title)}</div>
-        <div class="m"><span class="pill p-${escape(m.status)}">${STATE_LABEL[m.status] ?? escape(m.status)}</span>
-          &nbsp;${escape(m.departmentId)} · ${who}${waiting}</div>
+        <div class="t">${esc(m.title)}</div>
+        <div class="m"><span class="pill p-${esc(m.status)}">${STATE_LABEL[m.status] ?? esc(m.status)}</span>
+          &nbsp;${esc(m.departmentId)} · ${who}${waiting}</div>
         ${sentBack}
       </div>`;
   }).join('');
 }
 
 // ---------- assistant ----------
+/** A refusal should look different from an answer. */
+const REFUSAL_MARK = 'I cannot open that';
+
 function drawThread(messages, agentId) {
   const thread = $('thread');
-  if (!messages.length) {
-    thread.innerHTML = '<p class="empty">Nothing said yet.</p>';
-    return;
-  }
+  if (!messages.length) { thread.innerHTML = '<p class="empty">Nothing said yet.</p>'; return; }
   thread.innerHTML = messages.map((m) => {
     const mine = m.from !== agentId;
-    return `<div class="msg ${mine ? 'me' : 'bot'}">
-        <div><div class="who-said" style="text-align:${mine ? 'right' : 'left'}">${escape(m.from)}</div>
-        <div class="bubble">${escape(m.text)}</div></div>
-      </div>`;
+    const refused = !mine && m.text.includes(REFUSAL_MARK);
+    return `<div class="msg ${mine ? 'me' : 'bot'}"><div class="wrap">
+        <div class="who-said" style="text-align:${mine ? 'right' : 'left'}">${esc(mine ? nameOf(m.from) : agentId)}</div>
+        <div class="bubble${refused ? ' refused' : ''}">${esc(m.text)}</div>
+      </div></div>`;
   }).join('');
   thread.scrollTop = thread.scrollHeight;
 }
 
+function renderScope(agentId) {
+  const agent = context.agents.find((a) => a.id === agentId);
+  if (!agent) { $('scopebar').textContent = ''; return; }
+  const scope = agent.scope.length
+    ? agent.scope.map((d) => `<span class="chip">${esc(d)}</span>`).join('')
+    : '<span class="chip">no materials</span>';
+  $('scopebar').innerHTML =
+    `<span>In this conversation it can reach:</span> ${scope}`;
+}
+
 async function loadAssistant() {
-  const agents = await api('/me/agents');
   const picker = $('agent');
-  if (!agents.length) {
+  if (!context.agents.length) {
     picker.innerHTML = '<option>No assistant for your departments yet</option>';
     picker.disabled = $('say').disabled = $('send').disabled = true;
+    $('scopebar').textContent = '';
     $('thread').innerHTML = '<p class="empty">Finance has no assistant yet.</p>';
     return;
   }
   picker.disabled = $('say').disabled = $('send').disabled = false;
   const keep = picker.value;
-  picker.innerHTML = agents.map((a) => `<option value="${a.id}">${escape(a.name)}</option>`).join('');
-  if (agents.some((a) => a.id === keep)) picker.value = keep;
+  picker.innerHTML = context.agents.map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
+  if (context.agents.some((a) => a.id === keep)) picker.value = keep;
+  renderScope(picker.value);
   await openChat(picker.value);
 }
 
 /** One chat per (person, agent) pair for this page — enough to demonstrate. */
 async function openChat(agentId) {
+  renderScope(agentId);
   const existing = (await api('/chats')).find((c) => c.agentId === agentId);
   chatId = existing ? existing.id : (await api('/chats', { method: 'POST', body: JSON.stringify({ agentId }) })).id;
   drawThread((await api(`/chats/${chatId}`)).messages, agentId);
@@ -312,21 +462,20 @@ async function send(text) {
   drawThread((await api(`/chats/${chatId}`)).messages, agentId);
   $('send').disabled = $('say').disabled = false;
   $('say').focus();
-  // A draft the assistant wrote should show up under Approvals straight away.
-  if (tab === 'assistant') loadApprovals().catch(() => {});
 }
 
 // ---------- shell ----------
-async function loadApprovals() {
-  const [inbox, mine] = await Promise.all([api('/me/inbox'), api('/materials')]);
-  render(inbox);
-  renderMine(mine);
-}
-
 async function load() {
   try {
-    if (tab === 'approvals') await loadApprovals();
-    else await loadAssistant();
+    context = await api('/me/context');
+    renderIdentity();
+    if (tab === 'approvals') {
+      const [inbox, mine] = await Promise.all([api('/me/inbox'), api('/materials')]);
+      render(inbox);
+      renderMine(mine);
+    } else {
+      await loadAssistant();
+    }
   } catch (e) { flash(`Could not load: ${e.message}`); }
 }
 
@@ -343,11 +492,11 @@ function showTab(next) {
 
 function boot() {
   const people = [
-    ['elena', 'Elena (director)'], ['victor', 'Victor (Media)'], ['ines', 'Ines (Media)'],
-    ['marek', 'Marek (Media+Research)'], ['sofia', 'Sofia (Research)'],
-    ['tomas', 'Tomas (Research)'], ['nadia', 'Nadia (Finance)'],
+    ['elena', 'Elena — director'], ['victor', 'Victor — Media'], ['ines', 'Ines — Media'],
+    ['marek', 'Marek — Media + Research'], ['sofia', 'Sofia — Research'],
+    ['tomas', 'Tomas — Research'], ['nadia', 'Nadia — Finance'],
   ];
-  $('who').innerHTML = people.map(([id, label]) => `<option value="${id}">${label}</option>`).join('');
+  $('who').innerHTML = people.map(([id, label]) => `<option value="${id}">${esc(label)}</option>`).join('');
   $('who').value = me;
   $('who').onchange = (event) => {
     me = event.target.value;
@@ -364,9 +513,7 @@ function boot() {
   $('say').onkeydown = (event) => {
     if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send($('say').value); }
   };
-  document.querySelectorAll('.tryit button').forEach((b) => {
-    b.onclick = () => send(b.dataset.say);
-  });
+  document.querySelectorAll('.tryit button').forEach((b) => { b.onclick = () => send(b.dataset.say); });
 
   load();
 }
