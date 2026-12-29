@@ -1064,10 +1064,24 @@ function showTab(next) {
 }
 
 function boot() {
+  /**
+   * Names only, and the list is static.
+   *
+   * These labels used to carry each person's departments, and they went stale
+   * the moment Elena moved somebody — they were written here rather than read
+   * from the server. Departments belong in the identity panel below, which
+   * comes from /me/context and is right on every load.
+   *
+   * They cannot be made live without a roster that every signed-in person may
+   * read, and the roster is deliberately the director's alone — see the test
+   * "the roster behind that screen is the director's alone". Loosening a real
+   * access rule to keep a label fresh is a bad trade, especially for a control
+   * that exists only because this test has no login. A real sign-in screen
+   * does not enumerate your colleagues either.
+   */
   const people = [
-    ['elena', 'Elena — director'], ['victor', 'Victor — Media'], ['ines', 'Ines — Media'],
-    ['marek', 'Marek — Media + Research'], ['sofia', 'Sofia — Research'],
-    ['tomas', 'Tomas — Research'], ['nadia', 'Nadia — Finance'],
+    ['elena', 'Elena'], ['victor', 'Victor'], ['ines', 'Ines'], ['marek', 'Marek'],
+    ['sofia', 'Sofia'], ['tomas', 'Tomas'], ['nadia', 'Nadia'],
   ];
   $('who').innerHTML = people.map(([id, label]) => `<option value="${id}">${esc(label)}</option>`).join('');
   $('who').value = me;
