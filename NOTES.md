@@ -65,6 +65,6 @@ into a new directory and actually ran it instead of assuming it still worked.
 ```bash
 docker compose up                      # port 8080, no API key needed
 node smoke/smoke.mjs http://localhost:8080
-node --test tests/rules.test.mjs       # 39 checks, one per rule in CLIENT_NOTES.md
+node --test tests/rules.test.mjs       # 40 checks, one per rule in CLIENT_NOTES.md
 node scripts/demo.mjs                  # optional: fills it with something to look at
 ```
