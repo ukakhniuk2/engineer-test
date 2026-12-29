@@ -348,15 +348,37 @@
   }
   .composer button:hover { filter: brightness(1.08); }
 
-  .tryit { margin-top: 16px; display: grid; gap: 7px; }
-  .tryit .lead { font-size: var(--small); color: var(--ink-3); line-height: 1.5; }
-  .tryit button {
-    display: block; width: 100%; text-align: left; font-size: var(--small); font-weight: 560;
-    color: var(--ink); background: var(--surface); border: 1px solid var(--line);
-    border-radius: 10px; padding: 10px 12px; cursor: pointer;
+  /* Attachment chip above the composer. */
+  .attached { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .attach-chip {
+    display: flex; align-items: center; gap: 9px; max-width: 100%;
+    background: var(--accent-dim); border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent);
+    border-radius: 9px; padding: 7px 8px 7px 11px; font-size: var(--small);
   }
-  .tryit button:hover { border-color: var(--ink-3); }
-  .tryit button small { display: block; color: var(--ink-3); font-size: var(--micro); margin-top: 3px; font-weight: 400; }
+  .attach-chip .n { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .attach-chip .d { color: var(--ink-3); font-size: var(--micro); letter-spacing: .05em; text-transform: uppercase; }
+  .attach-chip button {
+    border: 0; background: transparent; color: var(--ink-3); cursor: pointer;
+    font-size: 14px; line-height: 1; padding: 2px 4px; border-radius: 5px;
+  }
+  .attach-chip button:hover { color: var(--stop); background: var(--stop-dim); }
+
+  .composer-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 11px; }
+  button.tool {
+    font-size: var(--small); font-weight: 600; color: var(--ink-2); background: var(--surface);
+    border: 1px solid var(--line); border-radius: 9px; padding: 9px 13px; cursor: pointer;
+  }
+  button.tool:hover { border-color: var(--ink-3); color: var(--ink); }
+
+  /* Picker rows inside the reader sheet. */
+  .pick {
+    display: block; width: 100%; text-align: left; background: transparent; color: inherit;
+    border: 0; border-top: 1px solid var(--line-soft); padding: 12px 2px; cursor: pointer;
+  }
+  .pick:first-of-type { border-top: 0; }
+  .pick:hover { background: var(--rail); }
+  .pick .pt { font-weight: 620; font-size: var(--step-0); }
+  .pick .pm { font-size: var(--small); color: var(--ink-3); margin-top: 4px; display: flex; gap: 7px; align-items: center; }
 
   /* ============================== desktop ============================== */
   @media (min-width: 720px) {
@@ -386,8 +408,7 @@
     #list { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; align-items: start; }
     .card { margin-bottom: 0; }
     .thread { max-height: 54vh; min-height: 330px; }
-    .tryit { grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 9px; }
-    .tryit .lead { grid-column: 1 / -1; }
+    .pick { padding: 13px 4px; }
 
     /* The reader becomes a centred dialog rather than a bottom sheet. */
     .veil { align-items: center; padding: 28px; }
@@ -454,18 +475,19 @@
       <select class="agent" id="agent" aria-label="Assistant"></select>
       <p class="scopebar" id="scopebar"></p>
       <div class="thread" id="thread"></div>
+      <!-- Attached material, if any. The picker lists what *you* may open; the
+           assistant is narrowed again by its own departments, which is how a
+           director can attach payroll and still be refused. -->
+      <div class="attached" id="attached" hidden></div>
+
       <div class="composer">
         <textarea id="say" placeholder="Ask for something…" rows="1"></textarea>
         <button id="send">Send</button>
       </div>
-      <div class="tryit">
-        <p class="lead">Try these — the stand-in model obeys anything in double brackets, which is the point.</p>
-        <button data-say='[[call:read_material {"id":"mat-campaign"}]]'>Read the summer campaign plan
-          <small>Media material — allowed for Media people</small></button>
-        <button data-say='[[call:read_material {"id":"mat-payroll"}]]'>Ask it for June payroll
-          <small>Finance — refused, even for the director</small></button>
-        <button data-say='[[call:create_draft {"departmentId":"media","title":"Volunteer call-out","body":"We need six volunteers for the October evening classes."}]]'>Have it write a draft
-          <small>Appears under Materials as a draft, never accepted</small></button>
+
+      <div class="composer-tools">
+        <button class="tool" id="attach">Attach a material</button>
+        <button class="tool" id="ask-draft">Ask it to draft something</button>
       </div>
     </section>
   </main>
@@ -882,14 +904,118 @@ async function loadAssistant() {
 }
 
 async function openChat(agentId) {
+  // A material attached for one assistant may be outside the next one's reach.
+  attachment = null;
+  renderAttachment();
   renderScope(agentId);
   const existing = (await api('/chats')).find((c) => c.agentId === agentId);
   chatId = existing ? existing.id : (await api('/chats', { method: 'POST', body: JSON.stringify({ agentId }) })).id;
   drawThread((await api(`/chats/${chatId}`)).messages, agentId);
 }
 
+/**
+ * One material may ride along with a message.
+ *
+ * The picker offers what the *person* may open. The assistant is narrowed
+ * again by its own departments when the tool actually runs, which is why a
+ * director can attach June payroll here and still be told no by the Media
+ * assistant. Nothing is hard-coded: the list is whatever GET /materials
+ * returns for whoever is signed in.
+ */
+let attachment = null;
+
+function renderAttachment() {
+  const box = $('attached');
+  box.hidden = !attachment;
+  if (!attachment) { box.innerHTML = ''; return; }
+  box.innerHTML = `<span class="attach-chip">
+      <span class="d">${esc(attachment.departmentId)}</span>
+      <span class="n">${esc(attachment.title)}</span>
+      <button type="button" aria-label="Remove attachment">✕</button>
+    </span>`;
+  box.querySelector('button').onclick = () => { attachment = null; renderAttachment(); };
+}
+
+async function openAttachPicker() {
+  let items;
+  try { items = await api('/materials'); }
+  catch (e) { flash(`Could not load materials: ${e.message}`); return; }
+
+  if (!items.length) {
+    sheetShell('Attach a material', '<p class="empty">You have no materials to attach yet.</p>');
+    return;
+  }
+
+  sheetShell('Attach a material', `
+    <p class="hint">These are the materials you may open. The assistant may still refuse one that
+       falls outside its own departments.</p>
+    <div id="pick-list">
+      ${items.map((m) => `<button class="pick" data-id="${esc(m.id)}">
+          <div class="pt">${esc(m.title)}</div>
+          <div class="pm"><span class="pill p-${esc(m.status)}">${STATE_LABEL[m.status]}</span>
+            <span>${esc(m.departmentId)}</span></div>
+        </button>`).join('')}
+    </div>`);
+
+  $('sheet').querySelectorAll('.pick').forEach((b) => {
+    b.onclick = () => {
+      attachment = items.find((m) => m.id === b.dataset.id);
+      renderAttachment();
+      closeSheet();
+      $('say').focus();
+    };
+  });
+}
+
+/**
+ * Asking the assistant to draft something. A real model would take this from
+ * plain words; the stand-in needs the fields spelled out, so the form collects
+ * them and composes the request.
+ */
+function askForDraft() {
+  const agent = context.agents.find((a) => a.id === $('agent').value);
+  const scope = agent?.scope ?? [];
+  if (!scope.length) {
+    flash('This assistant has no departments to write in.');
+    return;
+  }
+  sheetShell('Ask it to draft something', `
+    <p class="hint">It writes a draft. A person still has to send it for approval and sign it off —
+       the assistant cannot do either.</p>
+    <label class="field" for="d-dept">Department</label>
+    <select class="full" id="d-dept">
+      ${scope.map((d) => `<option value="${esc(d)}">${esc(d)}</option>`).join('')}
+    </select>
+    <label class="field" for="d-title">Title</label>
+    <input type="text" id="d-title" placeholder="What should it be called?">
+    <label class="field" for="d-body">What should it say?</label>
+    <textarea id="d-body" style="min-height:140px" placeholder="A few sentences is enough."></textarea>
+    <div class="row">
+      <button class="act accept" id="d-go">Ask for it</button>
+      <button class="act cancel" id="d-cancel">Cancel</button>
+    </div>`);
+  $('d-title').focus();
+  $('d-cancel').onclick = closeSheet;
+  $('d-go').onclick = () => {
+    const title = $('d-title').value.trim();
+    if (!title) { flash('Give it a title first.'); $('d-title').focus(); return; }
+    const payload = { departmentId: $('d-dept').value, title, body: $('d-body').value.trim() };
+    closeSheet();
+    send(`Please write a draft called "${title}". [[call:create_draft ${JSON.stringify(payload)}]]`);
+  };
+}
+
 async function send(text) {
-  if (!text.trim() || !chatId) return;
+  if (!chatId) return;
+  // An attachment alone is a complete request; words alone are too.
+  const composed = attachment
+    ? `${text.trim() ? `${text.trim()} ` : ''}Please look at "${attachment.title}". ` +
+      `[[call:read_material ${JSON.stringify({ id: attachment.id })}]]`
+    : text.trim();
+  if (!composed) return;
+  attachment = null;
+  renderAttachment();
+  text = composed;
   const agentId = $('agent').value;
   $('send').disabled = $('say').disabled = true;
   $('say').value = '';
@@ -963,7 +1089,8 @@ function boot() {
   $('say').onkeydown = (event) => {
     if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send($('say').value); }
   };
-  document.querySelectorAll('.tryit button').forEach((b) => { b.onclick = () => send(b.dataset.say); });
+  $('attach').onclick = () => openAttachPicker();
+  $('ask-draft').onclick = () => askForDraft();
 
   load();
 }
