@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "juniper-dev",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["src/server.ts"],
+      "port": 8081,
+      "env": {
+        "PORT": "8081",
+        "MODEL_BASE_URL": "http://127.0.0.1:9090/v1",
+        "MODEL_NAME": "stub",
+        "MODEL_API_KEY": ""
+      }
+    }
+  ]
+}

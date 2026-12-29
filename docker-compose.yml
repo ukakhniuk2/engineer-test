@@ -1,0 +1,42 @@
+# docker compose up — from a fresh clone, no API key, port 8080.
+#
+# The app talks to the stand-in model over plain chat-completions. Pointing
+# MODEL_BASE_URL at a live vendor is the only change needed to run on a real
+# model; nothing in the application code knows the difference.
+services:
+  stub-model:
+    image: node:24-alpine
+    working_dir: /app
+    command: node server.mjs
+    environment:
+      PORT: "9090"
+    # Published so the app can also be run straight on the host against the
+    # same stand-in (`npm start`) while developing the screen.
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./stub-model:/app:ro
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:9090/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+      MODEL_BASE_URL: "http://stub-model:9090/v1"
+      MODEL_NAME: "stub"
+      # No key: the stand-in needs none, and the adapter omits the header when
+      # this is empty.
+      MODEL_API_KEY: ""
+    depends_on:
+      stub-model:
+        condition: service_healthy
