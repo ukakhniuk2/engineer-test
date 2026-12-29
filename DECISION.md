@@ -21,17 +21,16 @@ is cheapest to test, smallest to maintain, and least entangled with someone else
 | One engineer maintains it | tracks upstream releases | tracks a vendor's beta | **small surface, our tests** | two permission systems to reason about |
 | Cost of leaving in a year | rewrite the rules anyway | re-host the loop | **code and data are ours** | Drive becomes load-bearing |
 
-The fourth route deserves a note because it is tempting: the client told us *"folder access there is
-already set correctly for every person."* Letting Drive be the source of truth would mean not
-building a permission system at all. We reject it for this phase because the test explicitly forbids
-connecting Drive, because folder granularity cannot express "this one material", and because
-"everything of that department closes for them at that moment" is a promise Drive propagation cannot
-make. It stays on the table for file *contents* later, behind our own check.
+The fourth route is tempting — the client told us *"folder access there is already set correctly for
+every person"*, so letting Drive be the source of truth would mean not building permissions at all.
+We reject it for this phase: the test forbids connecting Drive, folder granularity cannot express
+"this one material", and *"everything of that department closes for them at that moment"* is a
+promise Drive propagation cannot make. It stays on the table later for file *contents*, behind our
+own check.
 
-The hosted-platform route is a real option and the closest runner-up. It removes the agent loop and
-sandboxing from our plate. It does not remove the rule — our materials and departments are our
-objects, and no platform authorizes them for us. That is why it loses to writing the loop ourselves,
-which is roughly a hundred lines.
+The hosted-platform route is the closest runner-up: it takes the agent loop and sandboxing off our
+plate, but not the rule — materials and departments are our objects, and no platform authorizes them
+for us. It loses to writing the loop ourselves, which is roughly a hundred lines.
 
 ## Breaking our own choice
 
@@ -139,18 +138,17 @@ flowchart TB
     MA --> V["Vendor A · Vendor B<br/><small>MODEL_BASE_URL</small>"]
 ```
 
-Three things this diagram is making a point about. The authorization box is reached from **both**
-the human path and the tool path, so an agent can never be a way around a rule — it runs with the
-asking person's rights, intersected with its own departments, re-evaluated on every call rather than
-snapshotted when the chat opened. There is no arrow from any person to another person's chats,
-because that endpoint is not built; Elena asked not to be *able* to read them. And `accept` is not in
-the tool layer at all — the agent writes drafts, a human signs.
+Three deliberate properties. The authorization box is reached from **both** the human path and the
+tool path, so an agent is never a way around a rule — it runs with the asking person's rights,
+intersected with its own departments, re-evaluated on every call rather than snapshotted when the
+chat opened. No arrow reaches another person's chats, because that endpoint is not built; Elena
+asked not to be *able* to read them. And `accept` is absent from the tool layer — the agent writes
+drafts, a human signs.
 
 ## Part 2 and this recommendation
 
-The first piece runs exactly on the recommended architecture. One clarification, since it is the
-likeliest misreading: "our own core" is a statement about where the authorization lives, not an
-instruction to import a specific vendor's SDK. The model is reached over plain
-`chat-completions` at `MODEL_BASE_URL`, which is what makes `docker compose up` work with no API key
-against `stub-model/`, and what satisfies the client's own requirement to keep a choice of two
-vendors. Pointing that variable at a live vendor is a one-line change, demonstrable on request.
+The first piece runs on exactly this architecture. One clarification, since it is the likeliest
+misreading: "our own core" says where the authorization lives, not which vendor's SDK to import. The
+model is reached over plain `chat-completions` at `MODEL_BASE_URL` — that is what makes
+`docker compose up` work with no API key against `stub-model/`, and what keeps the client's choice of
+two vendors. Pointing that variable at a live vendor is a one-line change, demonstrable on request.
