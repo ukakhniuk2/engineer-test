@@ -889,14 +889,30 @@ function renderScope(agentId) {
 
 async function loadAssistant() {
   const picker = $('agent');
+
+  /**
+   * A department may simply not have an assistant — the client said Finance
+   * gets one later. This is a normal state, not a failure, so say which
+   * departments it applies to (read from the person, never hard-coded) and
+   * make clear the rest of their work is unaffected.
+   */
   if (!context.agents.length) {
-    picker.innerHTML = '<option>No assistant for your departments yet</option>';
-    picker.disabled = $('say').disabled = $('send').disabled = true;
+    const where = context.visibleDepartments.length
+      ? context.visibleDepartments.join(' or ')
+      : 'your departments';
+    picker.innerHTML = '<option>No assistant yet</option>';
     $('scopebar').textContent = '';
-    $('thread').innerHTML = '<p class="empty">Finance has no assistant yet.</p>';
+    $('thread').innerHTML = `<p class="empty">No assistant works with ${esc(where)} yet.<br>
+      Materials and approvals are unaffected — an assistant is added per department.</p>`;
+    // Every control in this panel goes dead together. Leaving the attach and
+    // draft buttons live let you pick a material and then find Send disabled.
+    for (const id of ['agent', 'say', 'send', 'attach', 'ask-draft']) $(id).disabled = true;
+    attachment = null;
+    renderAttachment();
     return;
   }
-  picker.disabled = $('say').disabled = $('send').disabled = false;
+
+  for (const id of ['agent', 'say', 'send', 'attach', 'ask-draft']) $(id).disabled = false;
   const keep = picker.value;
   picker.innerHTML = context.agents.map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
   if (context.agents.some((a) => a.id === keep)) picker.value = keep;
