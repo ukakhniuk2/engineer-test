@@ -10,10 +10,10 @@ services:
     command: node server.mjs
     environment:
       PORT: "9090"
-    # Published so the app can also be run straight on the host against the
-    # same stand-in (`npm start`) while developing the screen.
-    ports:
-      - "127.0.0.1:9090:9090"
+    # Deliberately not published. Only 8080 is bound on the host, so this comes
+    # up on a machine that already has something on 9090 — which is exactly the
+    # clash that broke a fresh-clone run during testing. To drive the stand-in
+    # from the host while developing, add:  ports: ["127.0.0.1:9090:9090"]
     volumes:
       - ./stub-model:/app:ro
     healthcheck:
