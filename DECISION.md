@@ -60,45 +60,39 @@ Config validation failed: <root>: Unrecognized key: "users"
 Updated tools.toolsBySender.id:local:ines.allow. Change will apply without restarting the gateway.
 ```
 
-The claim survives. OpenClaw's model is *messaging identity × tool name → permit/deny*; it has no
-concept of a department, no concept of an application user, and therefore no way to say which
-**rows** a permitted tool may return. The third line shows what it does do, so the comparison is
-fair. Credit where due: it rejects unknown keys loudly rather than dropping them silently, which is
-why this took three commands instead of a week of debugging.
-
-What this experiment does **not** prove: we did not run a live gateway with a connected channel, so
-we have not tested runtime prompt-injection against it. Stated plainly rather than implied.
+The claim survives. OpenClaw's model is *messaging identity × tool name → permit/deny*: no concept of
+a department, none of an application user, and so no way to say which **rows** a permitted tool may
+return. The third line shows what it does do, so the comparison is fair. Credit where due — it
+rejects unknown keys loudly rather than silently, which is why this took three commands rather than a
+week. Not proven: we did not run a live gateway, so runtime prompt-injection against it is untested.
 
 ## What is bad about this choice
 
-- **We own the bugs.** A platform's access control is wrong for us; ours can be wrong *and* ours.
-  The mitigation is tests, one per rule in `CLIENT_NOTES.md`, which is why they exist before features.
-- **Bus factor of one.** After week 4 a single engineer maintains code only they have held. Tests and
-  a short decision log are the only real defence.
-- **We build boring things.** Sessions, message storage, retries — all free on a platform, all ours here.
+- **We own the bugs.** A platform's access control is merely wrong for us; ours can be wrong *and*
+  ours. Mitigation: one test per rule in `CLIENT_NOTES.md`, written before features.
+- **Bus factor of one.** After week 4 one engineer maintains code only they have held. Tests and a
+  short decision log are the only real defence.
+- **We build boring things.** Sessions, message storage, retries — free on a platform, ours here.
 
-**What would change my mind:** a platform that can express resource-scoped authorization over *our*
-objects — where I can write "this agent may read materials where `departmentId ∈ (caller.departments
-∩ agent.departments)`" as configuration and have it enforced server-side. If that exists, the
-calculus flips immediately and I would rather rent it than own it. Also: if the client's real
-appetite turns out to be ten departments and a hundred people rather than three and twelve, the
-boring things stop being cheap and a platform wins.
+**What would change my mind:** a platform that enforces resource-scoped authorization over *our*
+objects — where `departmentId ∈ (caller.departments ∩ agent.departments)` is configuration, checked
+server-side. I would rather rent that than own it. Likewise if the real appetite turns out to be ten
+departments and a hundred people: the boring things stop being cheap and a platform wins.
 
 ## Four weeks
 
-**End of week 1 — Elena sees a working approval on her phone.** Departments, people, materials,
-the draft → in_review → accepted cycle, and the two buttons. No agents yet. This is deliberate: the
-approval flow is the thing Victor does every day, and it is testable without a model.
+**End of week 1 — Elena approves something on her phone.** Departments, people, materials, the
+draft → in_review → accepted cycle, two buttons. No agents yet: approval is what Victor does every
+day, and it is testable without a model.
 
-Week 2: agents, the two tools, and the authorization layer with its full test suite, including a
-material with an injected `[[call:…]]` in its body. Week 3: Elena's membership administration and
-instant revoke, provenance (`createdBy` / `viaAgent`), audit. Week 4: hardening, the real model
-behind the adapter, EU hosting, handover docs.
+Week 2: agents, the two tools, the authorization layer and its test suite — including a material with
+an injected `[[call:…]]` in its body. Week 3: membership administration and instant revoke,
+provenance (`createdBy` / `viaAgent`), audit. Week 4: hardening, a live model behind the adapter, EU
+hosting, handover docs.
 
-**Refused for now, explicitly:** morning summaries per person, image and video generation, the
-cost-per-person page, Google Drive, and any agent ability to approve. The first three are real
-wishes and the architecture leaves room for them; none of them is worth a week before the access
-rules are provably correct. The last one is refused permanently — see below.
+**Refused for now:** morning summaries, image and video generation, the cost-per-person page, Google
+Drive. All real wishes, none worth a week before the access rules are provably correct; the
+architecture leaves room for each. **Refused permanently:** any agent ability to approve.
 
 ## Cost, for 12 people
 
