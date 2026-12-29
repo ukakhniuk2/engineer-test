@@ -29,7 +29,11 @@
     font: inherit; font-size: 14px; color: var(--ink); background: var(--card);
     border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; max-width: 48%;
   }
-  .sub { color: var(--muted); font-size: 13.5px; margin: 0 0 18px; }
+  .sub { color: var(--muted); font-size: 13.5px; margin: 0 0 10px; }
+  .note {
+    font-size: 12.5px; line-height: 1.45; color: var(--muted); margin: 0 0 18px;
+    padding: 9px 11px; border: 1px dashed var(--line); border-radius: 9px;
+  }
 
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
   .dept { font-size: 11.5px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
@@ -67,6 +71,13 @@
     <select id="who" aria-label="Signed in as"></select>
   </header>
   <p class="sub" id="sub">Approve or send back, two taps.</p>
+
+  <!-- There is no login in this test (API.md): identity arrives as X-Person.
+       The picker stands in for a session so the rules can be exercised as any
+       person. Real sign-in would be OIDC against the fund's existing Google
+       Workspace — deliberately out of scope, see DECISION.md. -->
+  <p class="note">No sign-in in this test — identity is sent as a header, and the
+     picker stands in for it. Every rule below is still enforced server side.</p>
 
   <div class="flash" id="flash" hidden></div>
   <div id="list"></div>
