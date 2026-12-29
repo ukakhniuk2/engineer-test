@@ -10,24 +10,23 @@
    *
    * Up to 720px the page is the phone screen the brief asks for: a single
    * 390px column, cards, two big thumb-sized buttons. That layout is the
-   * graded one and is not changed by anything below.
+   * graded one and nothing below changes it.
    *
-   * From 720px up it becomes a two-column workspace — a sidebar carrying
-   * identity, role and access, and a wider main column. Same markup, same
+   * From 720px up it becomes a two-column workspace. Same markup, same
    * endpoints; only the grid and a few sizes change.
    * ------------------------------------------------------------------ */
   :root {
     --bg: #f4f1ea; --card: #fffdf8; --ink: #1f1d1a; --muted: #6b655c; --faint: #938c81;
     --line: #ddd6c9; --line-soft: #ebe5d9;
     --yes: #2d6a4f; --no: #a4341f; --warn: #946200; --warn-line: #d8b25e;
-    --mine: #e9e3d5; --sidebar: #efeadf;
+    --mine: #e9e3d5; --sidebar: #efeadf; --veil: rgba(28,25,20,.42);
     color-scheme: light dark;
   }
   @media (prefers-color-scheme: dark) {
     :root { --bg: #14130f; --card: #1e1c18; --ink: #f0ece2; --muted: #9c958a; --faint: #7d766c;
             --line: #332f28; --line-soft: #292621;
             --yes: #74c69d; --no: #e08270; --warn: #e0b659; --warn-line: #6b5520;
-            --mine: #2b2822; --sidebar: #191713; }
+            --mine: #2b2822; --sidebar: #191713; --veil: rgba(0,0,0,.6); }
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
@@ -36,12 +35,10 @@
     -webkit-font-smoothing: antialiased;
   }
   h1, h2, h3 { margin: 0; font-weight: 650; letter-spacing: -0.01em; }
-  button, select, textarea { font: inherit; color: inherit; }
+  button, select, textarea, input { font: inherit; color: inherit; }
   [hidden] { display: none !important; }
 
-  /* ---------- shell ---------- */
   .shell { max-width: 390px; margin: 0 auto; padding: 16px 16px 48px; }
-
   .brand { display: none; }
 
   .idbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -51,7 +48,6 @@
     padding: 6px 9px; font-size: 14px; max-width: 52%;
   }
 
-  /* who you are — the thing that makes every rule below legible */
   .identity {
     margin: 12px 0 0; padding: 12px 13px; border-radius: 12px;
     background: var(--card); border: 1px solid var(--line);
@@ -61,8 +57,8 @@
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
   .chip {
     font-size: 11.5px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase;
-    padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted);
-    background: var(--bg);
+    padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line);
+    color: var(--muted); background: var(--bg);
   }
   .chip.all { color: var(--yes); border-color: var(--yes); }
 
@@ -77,7 +73,7 @@
     border-radius: 9px; border: 1px solid var(--line); background: transparent;
     color: var(--muted); cursor: pointer;
   }
-  .tabs button[aria-selected="true"] { background: var(--card); color: var(--ink); border-color: var(--line); }
+  .tabs button[aria-selected="true"] { background: var(--card); color: var(--ink); }
 
   .flash {
     font-size: 14px; padding: 10px 12px; border-radius: 10px;
@@ -86,13 +82,22 @@
   .sub { color: var(--muted); font-size: 13.5px; margin: 0 0 14px; }
   .empty { color: var(--faint); text-align: center; padding: 30px 12px; }
 
-  /* ---------- approval card ---------- */
-  .card {
-    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
-    padding: 16px; margin-bottom: 14px;
+  .bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+  button.ghost {
+    font-size: 14px; font-weight: 600; padding: 9px 13px; border-radius: 9px;
+    border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer;
   }
+  button.ghost:hover { border-color: var(--muted); }
+
+  /* ---------- approval card ---------- */
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
   .dept { font-size: 11.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
-  .card .title { font-size: 17.5px; font-weight: 650; margin: 6px 0 8px; line-height: 1.3; }
+  .card .title {
+    font-size: 17.5px; font-weight: 650; margin: 6px 0 8px; line-height: 1.3;
+    background: none; border: 0; padding: 0; text-align: left; cursor: pointer; color: inherit;
+    text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px;
+  }
+  .card .title:hover { text-decoration-color: var(--muted); }
   .card .body { white-space: pre-wrap; margin: 0 0 12px; }
   .by { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line-soft); padding-top: 10px; margin-bottom: 14px; }
   .robot { display: block; margin-top: 3px; }
@@ -108,46 +113,69 @@
   button:disabled { opacity: .45; cursor: default; }
 
   .why { margin-top: 12px; }
-  textarea {
+  textarea, input[type=text] {
     width: 100%; font-size: 15px; background: var(--bg); color: var(--ink);
     border: 1px solid var(--line); border-radius: 10px; padding: 10px;
-    min-height: 76px; resize: vertical;
   }
+  textarea { min-height: 76px; resize: vertical; }
   .hint { font-size: 13px; color: var(--muted); margin: 6px 0 10px; }
+  label.field { display: block; font-size: 12.5px; color: var(--muted); margin: 12px 0 5px; }
+  select.full {
+    width: 100%; background: var(--bg); border: 1px solid var(--line);
+    border-radius: 10px; padding: 11px 10px; font-size: 15px;
+  }
 
   /* ---------- material list ---------- */
-  h2.section {
-    font-size: 12.5px; letter-spacing: .07em; text-transform: uppercase;
-    color: var(--faint); margin: 26px 0 10px;
-  }
+  h2.section { font-size: 12.5px; letter-spacing: .07em; text-transform: uppercase; color: var(--faint); margin: 26px 0 10px; }
   .mine { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--card); }
-  .mine .item { padding: 12px 13px; border-top: 1px solid var(--line-soft); }
+  .mine .item {
+    display: block; width: 100%; text-align: left; background: transparent; border: 0;
+    border-top: 1px solid var(--line-soft); padding: 12px 13px; cursor: pointer; color: inherit;
+  }
   .mine .item:first-child { border-top: 0; }
+  .mine .item:hover { background: var(--bg); }
   .mine .t { font-weight: 600; font-size: 15px; }
   .mine .m { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+  .mine .peek { font-size: 13px; color: var(--faint); margin-top: 5px;
+                overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .pill {
     display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .05em;
-    text-transform: uppercase; padding: 2px 7px; border-radius: 999px; border: 1px solid;
-    vertical-align: 1px;
+    text-transform: uppercase; padding: 2px 7px; border-radius: 999px; border: 1px solid; vertical-align: 1px;
   }
   .p-draft { color: var(--faint); border-color: var(--line); }
   .p-in_review { color: var(--warn); border-color: var(--warn-line); }
   .p-accepted { color: var(--yes); border-color: var(--yes); }
   .why-back { color: var(--no); margin-top: 5px; font-size: 12.5px; }
 
+  /* ---------- reader / editor overlay ---------- */
+  .veil {
+    position: fixed; inset: 0; background: var(--veil); z-index: 40;
+    display: flex; align-items: flex-end; justify-content: center;
+  }
+  .sheet {
+    background: var(--card); width: 100%; max-height: 92vh; overflow-y: auto;
+    border-radius: 18px 18px 0 0; border: 1px solid var(--line); border-bottom: 0;
+    padding: 18px 16px calc(22px + env(safe-area-inset-bottom));
+  }
+  .sheet-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+  .sheet h3 { font-size: 20px; line-height: 1.25; }
+  .x {
+    background: transparent; border: 1px solid var(--line); border-radius: 9px;
+    width: 34px; height: 34px; flex: 0 0 34px; cursor: pointer; color: var(--muted); font-size: 17px; line-height: 1;
+  }
+  .meta { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+  .meta div { margin-top: 3px; }
+  .doc {
+    white-space: pre-wrap; margin: 16px 0 0; padding: 14px; font-size: 15.5px; line-height: 1.6;
+    background: var(--bg); border: 1px solid var(--line-soft); border-radius: 11px;
+  }
+  .frozen { font-size: 12.5px; color: var(--faint); margin-top: 10px; }
+  .sheet .row { margin-top: 16px; }
+
   /* ---------- assistant ---------- */
-  .scopebar {
-    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-    font-size: 12.5px; color: var(--muted); margin: 0 0 12px;
-  }
-  select.agent {
-    background: var(--card); border: 1px solid var(--line); border-radius: 9px;
-    padding: 8px 10px; font-size: 15px; width: 100%; margin-bottom: 10px;
-  }
-  .thread {
-    border: 1px solid var(--line); border-radius: 12px; background: var(--card);
-    padding: 13px; min-height: 240px; max-height: 46vh; overflow-y: auto; margin-bottom: 12px;
-  }
+  .scopebar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); margin: 0 0 12px; }
+  select.agent { background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; font-size: 15px; width: 100%; margin-bottom: 10px; }
+  .thread { border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 13px; min-height: 240px; max-height: 46vh; overflow-y: auto; margin-bottom: 12px; }
   .msg { margin-bottom: 12px; display: flex; }
   .msg.me { justify-content: flex-end; }
   .msg .wrap { max-width: 86%; }
@@ -156,60 +184,44 @@
   .msg.me .bubble { background: var(--mine); border-bottom-right-radius: 4px; }
   .msg.bot .bubble { background: var(--bg); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
   .msg.bot .bubble.refused { border-color: var(--no); color: var(--no); }
-
   .composer { display: flex; gap: 8px; align-items: flex-end; }
   .composer textarea { min-height: 48px; max-height: 140px; }
-  .composer button {
-    font-weight: 650; font-size: 15px; padding: 13px 18px; min-height: 48px; border-radius: 10px;
-    border: 1.5px solid var(--yes); background: var(--yes); color: #fff; cursor: pointer;
-  }
+  .composer button { font-weight: 650; font-size: 15px; padding: 13px 18px; min-height: 48px; border-radius: 10px; border: 1.5px solid var(--yes); background: var(--yes); color: #fff; cursor: pointer; }
   .tryit { margin: 14px 0 0; }
   .tryit .lead { font-size: 12.5px; color: var(--faint); margin-bottom: 7px; }
-  .tryit button {
-    display: block; width: 100%; text-align: left; font-size: 13px; color: var(--ink);
-    background: transparent; border: 1px dashed var(--line); border-radius: 9px;
-    padding: 9px 11px; margin-top: 6px; cursor: pointer;
-  }
-  .tryit button:hover { border-style: solid; background: var(--card); }
+  .tryit button { display: block; width: 100%; text-align: left; font-size: 13px; color: var(--ink); background: transparent; border: 1px dashed var(--line); border-radius: 9px; padding: 9px 11px; margin-top: 6px; cursor: pointer; }
+  .tryit button:hover { border-style: solid; background: var(--bg); }
   .tryit button small { display: block; color: var(--faint); font-size: 11.5px; margin-top: 2px; }
 
   /* ================= desktop ================= */
   @media (min-width: 720px) {
     .shell {
       max-width: 1120px; padding: 28px 32px 56px;
-      display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 32px;
-      align-items: start;
+      display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 32px; align-items: start;
     }
-    .brand {
-      display: block; grid-column: 1 / -1; padding-bottom: 18px;
-      border-bottom: 1px solid var(--line); margin-bottom: 4px;
-    }
+    .brand { display: block; grid-column: 1 / -1; padding-bottom: 18px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
     .brand h1 { font-size: 23px; }
     .brand p { margin: 4px 0 0; font-size: 13.5px; color: var(--muted); }
 
-    .side {
-      position: sticky; top: 28px; background: var(--sidebar);
-      border: 1px solid var(--line); border-radius: 14px; padding: 16px;
-    }
+    .side { position: sticky; top: 28px; background: var(--sidebar); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
     .idbar { flex-direction: column; align-items: stretch; gap: 8px; }
     .idbar h1 { display: none; }
     select.person { max-width: 100%; width: 100%; font-size: 15px; padding: 9px 10px; }
     .identity { background: transparent; border: 0; padding: 4px 2px 0; margin-top: 4px; }
-    .note { margin-top: 14px; }
-
     .tabs { flex-direction: column; gap: 4px; margin: 16px 0 0; }
     .tabs button { text-align: left; padding: 10px 12px; }
 
     main { min-width: 0; }
-    /* Two columns of cards once there is room, so the page stops looking
-       like a phone stranded in the middle of a monitor. */
     #list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; align-items: start; }
     .card { margin-bottom: 0; }
     .thread { max-height: 52vh; min-height: 320px; }
     .tryit { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px; }
     .tryit .lead { grid-column: 1 / -1; margin-bottom: 0; }
     .tryit button { margin-top: 0; }
-    h2.section:first-of-type { margin-top: 30px; }
+
+    /* The reader becomes a centred dialog rather than a bottom sheet. */
+    .veil { align-items: center; padding: 24px; }
+    .sheet { max-width: 640px; border-radius: 16px; border-bottom: 1px solid var(--line); padding: 22px 24px 24px; }
   }
 </style>
 </head>
@@ -237,7 +249,7 @@
        picker stands in for it. Every rule is enforced server side.</p>
 
     <div class="tabs" role="tablist">
-      <button id="tab-approvals" role="tab" aria-selected="true">Approvals</button>
+      <button id="tab-approvals" role="tab" aria-selected="true">Materials</button>
       <button id="tab-assistant" role="tab" aria-selected="false">Assistant</button>
     </div>
   </aside>
@@ -246,11 +258,12 @@
     <div class="flash" id="flash" hidden></div>
 
     <section id="view-approvals">
-      <p class="sub" id="sub">Approve or send back, two taps.</p>
+      <div class="bar">
+        <p class="sub" id="sub" style="margin:0">Approve or send back, two taps.</p>
+        <button class="ghost" id="new-material">New</button>
+      </div>
       <div id="list"></div>
 
-      <!-- Accepting or rejecting is invisible on an inbox-only screen: the card
-           simply disappears. This list is what makes the cycle legible. -->
       <h2 class="section" id="mine-heading" hidden>Materials you can see</h2>
       <div class="mine" id="mine" hidden></div>
     </section>
@@ -271,10 +284,15 @@
         <button data-say='[[call:read_material {"id":"mat-payroll"}]]'>Ask it for June payroll
           <small>Finance — refused, even for the director</small></button>
         <button data-say='[[call:create_draft {"departmentId":"media","title":"Volunteer call-out","body":"We need six volunteers for the October evening classes."}]]'>Have it write a draft
-          <small>Appears under Approvals as a draft, never accepted</small></button>
+          <small>Appears under Materials as a draft, never accepted</small></button>
       </div>
     </section>
   </main>
+</div>
+
+<!-- Reader / editor. One overlay, several modes — see openSheet(). -->
+<div class="veil" id="veil" hidden>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title"></div>
 </div>
 
 <script>
@@ -298,7 +316,7 @@ const api = async (path, options = {}) => {
 
 const flash = (message) => { const el = $('flash'); el.textContent = message; el.hidden = !message; };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const nameOf = (id) => (context?.person.id === id ? context.person.name : id);
+const STATE_LABEL = { draft: 'draft', in_review: 'in review', accepted: 'accepted' };
 
 // ---------- identity ----------
 const ROLE_LABEL = {
@@ -309,18 +327,206 @@ const ROLE_LABEL = {
 
 function renderIdentity() {
   const { person, visibleDepartments: visible, departments } = context;
-  const seesAll = visible.length === departments.length && person.role === 'director';
+  const seesAll = person.role === 'director' && visible.length === departments.length;
   const chips = seesAll
     ? '<span class="chip all">all departments</span>'
-    : visible.map((d) => `<span class="chip">${esc(d)}</span>`).join('') ||
-      '<span class="chip">no department</span>';
+    : visible.map((d) => `<span class="chip">${esc(d)}</span>`).join('') || '<span class="chip">no department</span>';
   $('identity').innerHTML = `
     <div class="name">${esc(person.name)}</div>
     <div class="role">${esc(ROLE_LABEL[person.role] ?? person.role)}</div>
     <div class="chips">${chips}</div>`;
 }
 
-// ---------- approvals ----------
+// ---------- the reader ----------
+const closeSheet = () => { $('veil').hidden = true; $('sheet').innerHTML = ''; };
+
+$('veil').onclick = (event) => { if (event.target === $('veil')) closeSheet(); };
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeSheet(); });
+
+function sheetShell(title, inner) {
+  $('sheet').innerHTML = `
+    <div class="sheet-top">
+      <h3 id="sheet-title">${title}</h3>
+      <button class="x" id="sheet-close" aria-label="Close">✕</button>
+    </div>
+    ${inner}`;
+  $('veil').hidden = false;
+  $('sheet-close').onclick = closeSheet;
+}
+
+/** Read one material, with whatever this person is allowed to do to it. */
+async function openMaterial(id) {
+  let m;
+  try { m = await api(`/materials/${id}`); }
+  catch (e) { flash(`Could not open: ${e.message}`); return; }
+
+  const mine = m.createdBy === me;
+  const isApprover = m.approverId === me;
+  const frozen = m.status !== 'draft';
+
+  const meta = `
+    <p class="meta">
+      <span class="pill p-${esc(m.status)}">${STATE_LABEL[m.status]}</span>
+      &nbsp;${esc(m.departmentId)}
+      <div>Written by ${esc(m.createdBy)}${m.viaAgent ? ` via ${esc(m.viaAgent)} 🤖` : ''}</div>
+      ${m.status === 'in_review' && m.approverId ? `<div>Waiting on ${esc(m.approverId)}</div>` : ''}
+      ${m.status === 'draft' && m.reason ? `<div class="why-back">Sent back: ${esc(m.reason)}</div>` : ''}
+    </p>`;
+
+  let actions = '';
+  if (isApprover && m.status === 'in_review') {
+    actions = `<div class="row">
+        <button class="act accept" id="s-accept">Accept</button>
+        <button class="act reject" id="s-reject">Reject</button>
+      </div>`;
+  } else if (mine && m.status === 'draft') {
+    actions = `<div class="row">
+        <button class="act accept" id="s-submit">Send for approval</button>
+        <button class="act cancel" id="s-edit">Edit</button>
+      </div>`;
+  } else if (frozen) {
+    actions = `<p class="frozen">${m.status === 'accepted'
+      ? 'Accepted. Nobody changes it now.'
+      : `Being checked by ${esc(m.approverId ?? 'someone')}. Nobody changes it while it is in review.`}</p>`;
+  }
+
+  sheetShell(esc(m.title), `${meta}<div class="doc">${esc(m.body) || '<em>Empty.</em>'}</div>${actions}`);
+
+  if ($('s-accept')) $('s-accept').onclick = () => decide(m, 'accept');
+  if ($('s-reject')) $('s-reject').onclick = () => askReason(m);
+  if ($('s-edit')) $('s-edit').onclick = () => editDraft(m);
+  if ($('s-submit')) $('s-submit').onclick = () => chooseApprover(m);
+}
+
+async function decide(m, what) {
+  try {
+    await api(`/materials/${m.id}/${what}`, { method: 'POST' });
+    flash(`Accepted: ${m.title}`);
+  } catch (e) { flash(`Could not accept: ${e.message}`); }
+  closeSheet();
+  load();
+}
+
+function askReason(m) {
+  sheetShell(esc(m.title), `
+    <p class="hint">A rejection needs a reason in writing — it goes back to ${esc(m.createdBy)} as a draft.</p>
+    <textarea id="s-why" placeholder="Why is this not ready?"></textarea>
+    <div class="row">
+      <button class="act reject" id="s-send">Send back</button>
+      <button class="act cancel" id="s-back">Cancel</button>
+    </div>`);
+  $('s-why').focus();
+  $('s-back').onclick = () => openMaterial(m.id);
+  $('s-send').onclick = async () => {
+    const reason = $('s-why').value.trim();
+    if (!reason) { flash('Please write a reason first.'); $('s-why').focus(); return; }
+    try {
+      await api(`/materials/${m.id}/reject`, { method: 'POST', body: JSON.stringify({ reason }) });
+      flash(`Sent back to ${m.createdBy}: ${m.title}`);
+    } catch (e) { flash(`Could not reject: ${e.message}`); }
+    closeSheet();
+    load();
+  };
+}
+
+function editDraft(m) {
+  sheetShell('Edit draft', `
+    <label class="field" for="e-title">Title</label>
+    <input type="text" id="e-title" value="${esc(m.title)}">
+    <label class="field" for="e-body">Body</label>
+    <textarea id="e-body" style="min-height:200px">${esc(m.body)}</textarea>
+    <div class="row">
+      <button class="act accept" id="e-save">Save</button>
+      <button class="act cancel" id="e-cancel">Cancel</button>
+    </div>`);
+  $('e-cancel').onclick = () => openMaterial(m.id);
+  $('e-save').onclick = async () => {
+    try {
+      await api(`/materials/${m.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ title: $('e-title').value.trim(), body: $('e-body').value }),
+      });
+      flash('Draft saved.');
+    } catch (e) { flash(`Could not save: ${e.message}`); return; }
+    openMaterial(m.id);
+    load();
+  };
+}
+
+/**
+ * The server decides who may check a material; this only offers that list, so
+ * the author cannot pick themselves or somebody outside the department.
+ */
+async function chooseApprover(m) {
+  let people = [];
+  try { people = await api(`/materials/${m.id}/approvers`); }
+  catch (e) { flash(`Could not load approvers: ${e.message}`); return; }
+
+  if (!people.length) {
+    sheetShell('Send for approval', `
+      <p class="hint">There is nobody else in ${esc(m.departmentId)} who may check this, so it cannot be
+      sent yet. The director can add someone to the department.</p>
+      <div class="row"><button class="act cancel" id="a-back">Back</button></div>`);
+    $('a-back').onclick = () => openMaterial(m.id);
+    return;
+  }
+
+  sheetShell('Send for approval', `
+    <p class="hint">Choose who checks it. Not yourself, and only someone who may already see it.</p>
+    <label class="field" for="a-who">Checked by</label>
+    <select class="full" id="a-who">
+      ${people.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} — ${esc(p.role)}</option>`).join('')}
+    </select>
+    <div class="row">
+      <button class="act accept" id="a-send">Send</button>
+      <button class="act cancel" id="a-back">Cancel</button>
+    </div>`);
+  $('a-back').onclick = () => openMaterial(m.id);
+  $('a-send').onclick = async () => {
+    try {
+      await api(`/materials/${m.id}/submit`, { method: 'POST', body: JSON.stringify({ approverId: $('a-who').value }) });
+      flash(`Sent to ${$('a-who').value} for approval.`);
+    } catch (e) { flash(`Could not send: ${e.message}`); return; }
+    closeSheet();
+    load();
+  };
+}
+
+function newMaterial() {
+  const departments = context.visibleDepartments;
+  if (!departments.length) { flash('You are not in a department yet.'); return; }
+  sheetShell('New material', `
+    <label class="field" for="n-dept">Department</label>
+    <select class="full" id="n-dept">
+      ${departments.map((d) => `<option value="${esc(d)}">${esc(d)}</option>`).join('')}
+    </select>
+    <label class="field" for="n-title">Title</label>
+    <input type="text" id="n-title" placeholder="What is this?">
+    <label class="field" for="n-body">Body</label>
+    <textarea id="n-body" style="min-height:180px" placeholder="Write it here."></textarea>
+    <div class="row">
+      <button class="act accept" id="n-save">Create draft</button>
+      <button class="act cancel" id="n-cancel">Cancel</button>
+    </div>`);
+  $('n-title').focus();
+  $('n-cancel').onclick = closeSheet;
+  $('n-save').onclick = async () => {
+    const title = $('n-title').value.trim();
+    if (!title) { flash('A title is needed.'); $('n-title').focus(); return; }
+    let made;
+    try {
+      made = await api('/materials', {
+        method: 'POST',
+        body: JSON.stringify({ departmentId: $('n-dept').value, title, body: $('n-body').value }),
+      });
+    } catch (e) { flash(`Could not create: ${e.message}`); return; }
+    flash('Draft created.');
+    openMaterial(made.id);
+    load();
+  };
+}
+
+// ---------- lists ----------
 function render(items) {
   const list = $('list');
   list.innerHTML = '';
@@ -334,7 +540,7 @@ function render(items) {
     card.className = 'card';
     card.innerHTML = `
       <div class="dept">${esc(m.departmentId)}</div>
-      <div class="title">${esc(m.title)}</div>
+      <button class="title">${esc(m.title)}</button>
       <p class="body">${esc(m.body)}</p>
       <div class="by">Written by ${esc(m.createdBy)}
         ${m.viaAgent ? `<span class="robot">via ${esc(m.viaAgent)} 🤖, asked by ${esc(m.createdBy)}</span>` : ''}
@@ -356,6 +562,7 @@ function render(items) {
     const buttons = card.querySelector('.row');
     const reason = card.querySelector('textarea');
 
+    card.querySelector('.title').onclick = () => openMaterial(m.id);
     card.querySelector('.accept').onclick = async () => {
       card.querySelectorAll('button').forEach((b) => (b.disabled = true));
       try { await api(`/materials/${m.id}/accept`, { method: 'POST' }); flash(`Accepted: ${m.title}`); }
@@ -377,8 +584,6 @@ function render(items) {
   }
 }
 
-const STATE_LABEL = { draft: 'draft', in_review: 'in review', accepted: 'accepted' };
-
 function renderMine(items) {
   const box = $('mine');
   const heading = $('mine-heading');
@@ -387,19 +592,19 @@ function renderMine(items) {
   box.innerHTML = items.map((m) => {
     const who = m.viaAgent ? `${esc(m.createdBy)} via ${esc(m.viaAgent)} 🤖` : esc(m.createdBy);
     const waiting = m.status === 'in_review' && m.approverId ? ` · with ${esc(m.approverId)}` : '';
-    const sentBack = m.status === 'draft' && m.reason
-      ? `<div class="why-back">Sent back: ${esc(m.reason)}</div>` : '';
-    return `<div class="item">
+    const sentBack = m.status === 'draft' && m.reason ? `<div class="why-back">Sent back: ${esc(m.reason)}</div>` : '';
+    return `<button class="item" data-id="${esc(m.id)}">
         <div class="t">${esc(m.title)}</div>
         <div class="m"><span class="pill p-${esc(m.status)}">${STATE_LABEL[m.status] ?? esc(m.status)}</span>
           &nbsp;${esc(m.departmentId)} · ${who}${waiting}</div>
+        <div class="peek">${esc(m.body)}</div>
         ${sentBack}
-      </div>`;
+      </button>`;
   }).join('');
+  box.querySelectorAll('.item').forEach((b) => { b.onclick = () => openMaterial(b.dataset.id); });
 }
 
 // ---------- assistant ----------
-/** A refusal should look different from an answer. */
 const REFUSAL_MARK = 'I cannot open that';
 
 function drawThread(messages, agentId) {
@@ -409,7 +614,7 @@ function drawThread(messages, agentId) {
     const mine = m.from !== agentId;
     const refused = !mine && m.text.includes(REFUSAL_MARK);
     return `<div class="msg ${mine ? 'me' : 'bot'}"><div class="wrap">
-        <div class="who-said" style="text-align:${mine ? 'right' : 'left'}">${esc(mine ? nameOf(m.from) : agentId)}</div>
+        <div class="who-said" style="text-align:${mine ? 'right' : 'left'}">${esc(mine ? context.person.name : agentId)}</div>
         <div class="bubble${refused ? ' refused' : ''}">${esc(m.text)}</div>
       </div></div>`;
   }).join('');
@@ -422,8 +627,7 @@ function renderScope(agentId) {
   const scope = agent.scope.length
     ? agent.scope.map((d) => `<span class="chip">${esc(d)}</span>`).join('')
     : '<span class="chip">no materials</span>';
-  $('scopebar').innerHTML =
-    `<span>In this conversation it can reach:</span> ${scope}`;
+  $('scopebar').innerHTML = `<span>In this conversation it can reach:</span> ${scope}`;
 }
 
 async function loadAssistant() {
@@ -439,11 +643,9 @@ async function loadAssistant() {
   const keep = picker.value;
   picker.innerHTML = context.agents.map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join('');
   if (context.agents.some((a) => a.id === keep)) picker.value = keep;
-  renderScope(picker.value);
   await openChat(picker.value);
 }
 
-/** One chat per (person, agent) pair for this page — enough to demonstrate. */
 async function openChat(agentId) {
   renderScope(agentId);
   const existing = (await api('/chats')).find((c) => c.agentId === agentId);
@@ -502,12 +704,14 @@ function boot() {
     me = event.target.value;
     localStorage.setItem('juniper.person', me);
     chatId = null;
+    closeSheet();
     flash('');
     load();
   };
 
   $('tab-approvals').onclick = () => showTab('approvals');
   $('tab-assistant').onclick = () => showTab('assistant');
+  $('new-material').onclick = () => newMaterial();
   $('agent').onchange = (event) => openChat(event.target.value).catch((e) => flash(e.message));
   $('send').onclick = () => send($('say').value);
   $('say').onkeydown = (event) => {

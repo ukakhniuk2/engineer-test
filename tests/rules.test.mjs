@@ -243,6 +243,19 @@ describe('"The author chooses who checks. Not themselves, of course."', () => {
     assert.ok([403, 404].includes(res.status));
   });
 
+  it('the offered approver list excludes the author and anyone without access', async () => {
+    const offered = (await get('ines', `/materials/${draftId}/approvers`)).body.map((p) => p.id).sort();
+    assert.ok(!offered.includes('ines'), 'the author must not be offered');
+    assert.ok(!offered.includes('nadia'), 'Finance cannot see a Media material');
+    assert.ok(!offered.includes('tomas'), 'Research cannot see it either');
+    assert.deepEqual(offered, ['elena', 'marek', 'victor']);
+  });
+
+  it('the approver list is itself behind the same access check', async () => {
+    const res = await get('nadia', `/materials/${draftId}/approvers`);
+    assert.ok([403, 404].includes(res.status), `expected a refusal, got ${res.status}`);
+  });
+
   it('only the chosen approver decides', async () => {
     await post('ines', `/materials/${draftId}/submit`, { approverId: 'victor' });
     const bySomeoneElse = await post('marek', `/materials/${draftId}/accept`);

@@ -13,7 +13,13 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import * as store from './store.ts';
 import * as materials from './materials.ts';
 import { respond } from './agent.ts';
-import { agentScope, canManageMembership, canTalkToAgent, visibleDepartments } from './authz.ts';
+import {
+  agentScope,
+  canBeApprover,
+  canManageMembership,
+  canTalkToAgent,
+  visibleDepartments,
+} from './authz.ts';
 import { HttpError, forbidden, notFound, unauthorized, unprocessable } from './errors.ts';
 import type { Chat, Person } from './types.ts';
 
@@ -44,6 +50,23 @@ const routes: Array<[string, RegExp, Handler]> = [
   ['POST', /^\/materials$/, ({ person, body }) => materials.create(person, body)],
   ['PATCH', /^\/materials\/([^/]+)$/, ({ person, params, body }) => materials.patch(person, params[0], body)],
   ['POST', /^\/materials\/([^/]+)\/submit$/, ({ person, params, body }) => materials.submit(person, params[0], body)],
+
+  /**
+   * Who the author may choose as checker for this material. The submit route
+   * enforces the same two conditions regardless; this exists so the screen can
+   * offer a list of valid names instead of inviting a 422.
+   */
+  [
+    'GET',
+    /^\/materials\/([^/]+)\/approvers$/,
+    ({ person, params }) => {
+      const material = materials.get(person, params[0]);
+      return store
+        .people()
+        .filter((candidate) => canBeApprover(candidate, material, store.departments()))
+        .map((p) => ({ id: p.id, name: p.name, role: p.role }));
+    },
+  ],
   ['POST', /^\/materials\/([^/]+)\/accept$/, ({ person, params }) => materials.accept(person, params[0])],
   ['POST', /^\/materials\/([^/]+)\/reject$/, ({ person, params, body }) => materials.reject(person, params[0], body)],
 
