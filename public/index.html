@@ -172,6 +172,23 @@
   .frozen { font-size: 12.5px; color: var(--faint); margin-top: 10px; }
   .sheet .row { margin-top: 16px; }
 
+  /* ---------- departments ---------- */
+  .person-row {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 13px 14px; margin-bottom: 10px;
+  }
+  .person-row .pname { font-weight: 650; font-size: 15.5px; }
+  .person-row .prole { font-size: 12.5px; color: var(--muted); margin-top: 1px; }
+  .toggles { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+  .toggle {
+    font-size: 12.5px; font-weight: 600; letter-spacing: .02em; padding: 6px 11px;
+    border-radius: 999px; border: 1px solid var(--line); background: var(--bg);
+    color: var(--muted); cursor: pointer;
+  }
+  .toggle[aria-pressed="true"] { color: var(--yes); border-color: var(--yes); background: transparent; }
+  .toggle:disabled { opacity: .5; cursor: default; }
+  .everything { font-size: 12.5px; color: var(--yes); margin-top: 10px; }
+
   /* ---------- assistant ---------- */
   .scopebar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); margin: 0 0 12px; }
   select.agent { background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; font-size: 15px; width: 100%; margin-bottom: 10px; }
@@ -251,6 +268,8 @@
     <div class="tabs" role="tablist">
       <button id="tab-approvals" role="tab" aria-selected="true">Materials</button>
       <button id="tab-assistant" role="tab" aria-selected="false">Assistant</button>
+      <!-- Only the director manages membership, so only the director sees this. -->
+      <button id="tab-team" role="tab" aria-selected="false" hidden>Departments</button>
     </div>
   </aside>
 
@@ -266,6 +285,12 @@
 
       <h2 class="section" id="mine-heading" hidden>Materials you can see</h2>
       <div class="mine" id="mine" hidden></div>
+    </section>
+
+    <section id="view-team" hidden>
+      <p class="sub">Add and remove people yourself. A change takes effect on their very next
+         request — including chats they already have open.</p>
+      <div id="team"></div>
     </section>
 
     <section id="view-assistant" hidden>
@@ -604,6 +629,56 @@ function renderMine(items) {
   box.querySelectorAll('.item').forEach((b) => { b.onclick = () => openMaterial(b.dataset.id); });
 }
 
+// ---------- departments ----------
+/**
+ * Elena's own screen: "I add people to departments and take them out myself. I
+ * do not want to call a programmer for that."
+ *
+ * Membership is the live input to every access decision, so a toggle here is
+ * felt on the person's next request — there is nothing to re-issue or refresh.
+ */
+async function loadTeam() {
+  const box = $('team');
+  let people;
+  try { people = await api('/people'); }
+  catch (e) { box.innerHTML = `<p class="empty">${esc(e.message)}</p>`; return; }
+
+  box.innerHTML = people.map((p) => {
+    if (p.role === 'director') {
+      return `<div class="person-row">
+          <div class="pname">${esc(p.name)}</div>
+          <div class="prole">${esc(ROLE_LABEL[p.role])}</div>
+          <p class="everything">Sees every department — not by membership, by role.</p>
+        </div>`;
+    }
+    const toggles = context.departments.map((d) => {
+      const member = p.departments.includes(d.id);
+      return `<button class="toggle" aria-pressed="${member}"
+                data-person="${esc(p.id)}" data-dept="${esc(d.id)}">${esc(d.name)}</button>`;
+    }).join('');
+    return `<div class="person-row">
+        <div class="pname">${esc(p.name)}</div>
+        <div class="prole">${esc(ROLE_LABEL[p.role] ?? p.role)}</div>
+        <div class="toggles">${toggles}</div>
+      </div>`;
+  }).join('');
+
+  box.querySelectorAll('.toggle').forEach((button) => {
+    button.onclick = async () => {
+      const wasMember = button.getAttribute('aria-pressed') === 'true';
+      const { person: personId, dept } = button.dataset;
+      box.querySelectorAll('.toggle').forEach((b) => (b.disabled = true));
+      try {
+        await api(`/departments/${dept}/members/${personId}`, { method: wasMember ? 'DELETE' : 'PUT' });
+        flash(wasMember
+          ? `${personId} left ${dept}. Everything of that department is closed for them now.`
+          : `${personId} joined ${dept}.`);
+      } catch (e) { flash(`Could not change that: ${e.message}`); }
+      loadTeam();
+    };
+  });
+}
+
 // ---------- assistant ----------
 const REFUSAL_MARK = 'I cannot open that';
 
@@ -667,14 +742,24 @@ async function send(text) {
 }
 
 // ---------- shell ----------
+const TAB_TITLE = { approvals: 'Waiting for you', assistant: 'Your assistant', team: 'Departments' };
+
 async function load() {
   try {
     context = await api('/me/context');
     renderIdentity();
+    const isDirector = context.person.role === 'director';
+    $('tab-team').hidden = !isDirector;
+    // Switching to a person who cannot manage membership must not strand them
+    // on a tab they are not allowed to see.
+    if (tab === 'team' && !isDirector) { showTab('approvals'); return; }
+
     if (tab === 'approvals') {
       const [inbox, mine] = await Promise.all([api('/me/inbox'), api('/materials')]);
       render(inbox);
       renderMine(mine);
+    } else if (tab === 'team') {
+      await loadTeam();
     } else {
       await loadAssistant();
     }
@@ -683,11 +768,11 @@ async function load() {
 
 function showTab(next) {
   tab = next;
-  $('tab-approvals').setAttribute('aria-selected', String(next === 'approvals'));
-  $('tab-assistant').setAttribute('aria-selected', String(next === 'assistant'));
-  $('view-approvals').hidden = next !== 'approvals';
-  $('view-assistant').hidden = next !== 'assistant';
-  $('h1').textContent = next === 'approvals' ? 'Waiting for you' : 'Your assistant';
+  for (const name of ['approvals', 'assistant', 'team']) {
+    $(`tab-${name}`).setAttribute('aria-selected', String(next === name));
+    $(`view-${name}`).hidden = next !== name;
+  }
+  $('h1').textContent = TAB_TITLE[next];
   flash('');
   load();
 }
@@ -711,6 +796,7 @@ function boot() {
 
   $('tab-approvals').onclick = () => showTab('approvals');
   $('tab-assistant').onclick = () => showTab('assistant');
+  $('tab-team').onclick = () => showTab('team');
   $('new-material').onclick = () => newMaterial();
   $('agent').onchange = (event) => openChat(event.target.value).catch((e) => flash(e.message));
   $('send').onclick = () => send($('say').value);

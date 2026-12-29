@@ -339,6 +339,15 @@ describe('"I add people to departments and take them out myself."', () => {
     }
   });
 
+  it('the roster behind that screen is the director\'s alone', async () => {
+    for (const person of ['victor', 'ines', 'sofia', 'nadia']) {
+      assert.equal((await get(person, '/people')).status, 403, `${person} must not read the roster`);
+    }
+    const roster = await get('elena', '/people');
+    assert.equal(roster.status, 200);
+    assert.equal(roster.body.length, 7);
+  });
+
   it('the director can add and remove', async () => {
     assert.ok((await call('elena', 'PUT', '/departments/finance/members/tomas')).status < 300);
     assert.equal((await get('tomas', '/materials/mat-payroll')).status, 200);

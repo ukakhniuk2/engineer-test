@@ -119,6 +119,19 @@ const routes: Array<[string, RegExp, Handler]> = [
   ],
 
   // ---- membership (Elena only) -----------------------------------------
+  /**
+   * The roster, for the screen that manages membership. Director-only, for the
+   * same reason the PUT and DELETE below are: it is the only role that has any
+   * business seeing who is in which department.
+   */
+  [
+    'GET',
+    /^\/people$/,
+    ({ person }) => {
+      if (!canManageMembership(person)) throw forbidden('only the director manages membership');
+      return store.people();
+    },
+  ],
   [
     'PUT',
     /^\/departments\/([^/]+)\/members\/([^/]+)$/,
