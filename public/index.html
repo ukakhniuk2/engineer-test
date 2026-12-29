@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Juniper — approvals</title>
+<style>
+  :root {
+    --bg: #f4f1ea; --card: #fffdf8; --ink: #1f1d1a; --muted: #6b655c;
+    --line: #ddd6c9; --yes: #2d6a4f; --no: #a4341f;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #14130f; --card: #1e1c18; --ink: #f0ece2; --muted: #9c958a; --line: #332f28;
+            --yes: #74c69d; --no: #e08270; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+  /* The screen is designed at 390px and never needs more. */
+  .app { max-width: 390px; margin: 0 auto; padding: 16px 16px 40px; }
+
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+  h1 { font-size: 19px; margin: 0; letter-spacing: -0.01em; }
+  select {
+    font: inherit; font-size: 14px; color: var(--ink); background: var(--card);
+    border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; max-width: 48%;
+  }
+  .sub { color: var(--muted); font-size: 13.5px; margin: 0 0 18px; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .dept { font-size: 11.5px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+  .title { font-size: 17.5px; font-weight: 650; margin: 6px 0 8px; line-height: 1.3; }
+  .body { white-space: pre-wrap; margin: 0 0 12px; }
+  .by { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; margin-bottom: 14px; }
+  .robot { display: inline-block; margin-top: 4px; }
+
+  .row { display: flex; gap: 10px; }
+  button {
+    flex: 1; font: inherit; font-weight: 650; font-size: 16px; padding: 15px 10px;
+    border-radius: 11px; border: 1.5px solid; cursor: pointer; background: transparent;
+    min-height: 52px;
+  }
+  .accept { color: #fff; background: var(--yes); border-color: var(--yes); }
+  .reject { color: var(--no); border-color: var(--no); }
+  button:disabled { opacity: .45; cursor: default; }
+
+  .why { margin-top: 12px; }
+  textarea {
+    width: 100%; font: inherit; font-size: 15px; color: var(--ink); background: var(--bg);
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px; min-height: 76px; resize: vertical;
+  }
+  .hint { font-size: 13px; color: var(--muted); margin: 6px 0 10px; }
+  .empty { color: var(--muted); text-align: center; padding: 44px 12px; }
+  .flash { font-size: 14px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
+           background: var(--card); margin-bottom: 14px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Waiting for you</h1>
+    <select id="who" aria-label="Signed in as"></select>
+  </header>
+  <p class="sub" id="sub">Approve or send back, two taps.</p>
+
+  <div class="flash" id="flash" hidden></div>
+  <div id="list"></div>
+</div>
+
+<script>
+// No login in this test: X-Person carries identity, and the picker stands in
+// for one. Everything below is a thin view over the API — all rules live server
+// side, so switching person here genuinely re-asks the server what is visible.
+const $ = (id) => document.getElementById(id);
+let me = localStorage.getItem('juniper.person') || 'victor';
+
+const api = async (path, options = {}) => {
+  const res = await fetch(path, {
+    ...options,
+    headers: { 'content-type': 'application/json', 'x-person': me, ...(options.headers || {}) },
+  });
+  const text = await res.text();
+  let data = null;
+  try { data = JSON.parse(text); } catch { /* not JSON */ }
+  if (!res.ok) throw new Error((data && data.error) || `${res.status}`);
+  return data;
+};
+
+const flash = (message) => {
+  const el = $('flash');
+  el.textContent = message;
+  el.hidden = !message;
+};
+
+const escape = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function render(items) {
+  const list = $('list');
+  list.innerHTML = '';
+  $('sub').textContent = items.length
+    ? `${items.length} ${items.length === 1 ? 'material needs' : 'materials need'} your decision.`
+    : 'Approve or send back, two taps.';
+
+  if (!items.length) {
+    list.innerHTML = '<p class="empty">Nothing is waiting for you.</p>';
+    return;
+  }
+
+  for (const m of items) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `
+      <div class="dept">${escape(m.departmentId)}</div>
+      <div class="title">${escape(m.title)}</div>
+      <p class="body">${escape(m.body)}</p>
+      <div class="by">
+        Written by ${escape(m.createdBy)}
+        ${m.viaAgent ? `<span class="robot">via ${escape(m.viaAgent)} 🤖, asked by ${escape(m.createdBy)}</span>` : ''}
+      </div>
+      <div class="row">
+        <button class="accept">Accept</button>
+        <button class="reject">Reject</button>
+      </div>
+      <div class="why" hidden>
+        <p class="hint">A rejection needs a reason in writing — it goes back to the author.</p>
+        <textarea placeholder="Why is this not ready?"></textarea>
+        <div class="row" style="margin-top:10px">
+          <button class="confirm reject">Send back</button>
+          <button class="cancel">Cancel</button>
+        </div>
+      </div>`;
+
+    const why = card.querySelector('.why');
+    const buttons = card.querySelector('.row');
+    const reason = card.querySelector('textarea');
+
+    card.querySelector('.accept').onclick = async () => {
+      card.querySelectorAll('button').forEach((b) => (b.disabled = true));
+      try { await api(`/materials/${m.id}/accept`, { method: 'POST' }); flash(`Accepted: ${m.title}`); }
+      catch (e) { flash(`Could not accept: ${e.message}`); }
+      load();
+    };
+
+    card.querySelector('.row .reject').onclick = () => {
+      buttons.hidden = true; why.hidden = false; reason.focus();
+    };
+    card.querySelector('.cancel').onclick = () => { why.hidden = true; buttons.hidden = false; };
+
+    card.querySelector('.confirm').onclick = async () => {
+      if (!reason.value.trim()) { flash('Please write a reason first.'); reason.focus(); return; }
+      card.querySelectorAll('button').forEach((b) => (b.disabled = true));
+      try {
+        await api(`/materials/${m.id}/reject`, { method: 'POST', body: JSON.stringify({ reason: reason.value.trim() }) });
+        flash(`Sent back to ${m.createdBy}: ${m.title}`);
+      } catch (e) { flash(`Could not reject: ${e.message}`); }
+      load();
+    };
+
+    list.append(card);
+  }
+}
+
+async function load() {
+  try { render(await api('/me/inbox')); }
+  catch (e) { flash(`Could not load: ${e.message}`); }
+}
+
+async function boot() {
+  // The picker lists people only so this page is usable without a login.
+  const people = [
+    ['elena', 'Elena (director)'], ['victor', 'Victor (Media)'], ['ines', 'Ines (Media)'],
+    ['marek', 'Marek (Media+Research)'], ['sofia', 'Sofia (Research)'],
+    ['tomas', 'Tomas (Research)'], ['nadia', 'Nadia (Finance)'],
+  ];
+  $('who').innerHTML = people.map(([id, label]) => `<option value="${id}">${label}</option>`).join('');
+  $('who').value = me;
+  $('who').onchange = (event) => {
+    me = event.target.value;
+    localStorage.setItem('juniper.person', me);
+    flash('');
+    load();
+  };
+  load();
+}
+
+boot();
+</script>
+</body>
+</html>
