@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Juniper — approvals</title>
+<title>Juniper</title>
 <style>
   :root {
     --bg: #f4f1ea; --card: #fffdf8; --ink: #1f1d1a; --muted: #6b655c;
-    --line: #ddd6c9; --yes: #2d6a4f; --no: #a4341f;
+    --line: #ddd6c9; --yes: #2d6a4f; --no: #a4341f; --mine: #e9e3d5;
     color-scheme: light dark;
   }
   @media (prefers-color-scheme: dark) {
     :root { --bg: #14130f; --card: #1e1c18; --ink: #f0ece2; --muted: #9c958a; --line: #332f28;
-            --yes: #74c69d; --no: #e08270; }
+            --yes: #74c69d; --no: #e08270; --mine: #2b2822; }
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
@@ -20,20 +20,29 @@
     font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif;
     padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
   }
-  /* The screen is designed at 390px and never needs more. */
+  /* Designed at 390px and never needs more. */
   .app { max-width: 390px; margin: 0 auto; padding: 16px 16px 40px; }
 
-  header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   h1 { font-size: 19px; margin: 0; letter-spacing: -0.01em; }
   select {
     font: inherit; font-size: 14px; color: var(--ink); background: var(--card);
     border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; max-width: 48%;
   }
-  .sub { color: var(--muted); font-size: 13.5px; margin: 0 0 10px; }
   .note {
-    font-size: 12.5px; line-height: 1.45; color: var(--muted); margin: 0 0 18px;
+    font-size: 12.5px; line-height: 1.45; color: var(--muted); margin: 10px 0 14px;
     padding: 9px 11px; border: 1px dashed var(--line); border-radius: 9px;
   }
+
+  .tabs { display: flex; gap: 6px; margin: 0 0 16px; }
+  .tabs button {
+    flex: 1; font: inherit; font-size: 14.5px; font-weight: 600; padding: 9px 8px;
+    border-radius: 9px; border: 1px solid var(--line); background: transparent;
+    color: var(--muted); cursor: pointer; min-height: 40px;
+  }
+  .tabs button[aria-selected="true"] { background: var(--card); color: var(--ink); }
+
+  .sub { color: var(--muted); font-size: 13.5px; margin: 0 0 14px; }
 
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
   .dept { font-size: 11.5px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
@@ -43,10 +52,9 @@
   .robot { display: inline-block; margin-top: 4px; }
 
   .row { display: flex; gap: 10px; }
-  button {
+  button.act {
     flex: 1; font: inherit; font-weight: 650; font-size: 16px; padding: 15px 10px;
-    border-radius: 11px; border: 1.5px solid; cursor: pointer; background: transparent;
-    min-height: 52px;
+    border-radius: 11px; border: 1.5px solid; cursor: pointer; background: transparent; min-height: 52px;
   }
   .accept { color: #fff; background: var(--yes); border-color: var(--yes); }
   .reject { color: var(--no); border-color: var(--no); }
@@ -59,6 +67,8 @@
   }
   .hint { font-size: 13px; color: var(--muted); margin: 6px 0 10px; }
   .empty { color: var(--muted); text-align: center; padding: 28px 12px; }
+  .flash { font-size: 14px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
+           background: var(--card); margin-bottom: 14px; }
 
   h2 { font-size: 13px; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted);
        margin: 28px 0 10px; font-weight: 650; }
@@ -73,42 +83,91 @@
   .p-in_review { color: #946200; border-color: #d8b25e; }
   .p-accepted { color: var(--yes); border-color: var(--yes); }
   .why-back { color: var(--no); margin-top: 4px; font-size: 12.5px; }
-  .flash { font-size: 14px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
-           background: var(--card); margin-bottom: 14px; }
+
+  /* ---- assistant ---- */
+  .thread {
+    border: 1px solid var(--line); border-radius: 12px; background: var(--card);
+    padding: 12px; min-height: 240px; max-height: 46vh; overflow-y: auto; margin-bottom: 12px;
+  }
+  .msg { margin-bottom: 10px; display: flex; }
+  .msg .bubble {
+    padding: 9px 12px; border-radius: 13px; max-width: 86%; white-space: pre-wrap;
+    font-size: 15px; line-height: 1.45;
+  }
+  .msg.me { justify-content: flex-end; }
+  .msg.me .bubble { background: var(--mine); border-bottom-right-radius: 4px; }
+  .msg.bot .bubble { background: var(--bg); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .who-said { font-size: 11px; color: var(--muted); margin: 0 4px 3px; }
+  .composer { display: flex; gap: 8px; align-items: flex-end; }
+  .composer textarea { min-height: 46px; max-height: 120px; }
+  .composer button {
+    font: inherit; font-weight: 650; font-size: 15px; padding: 12px 16px; border-radius: 10px;
+    border: 1.5px solid var(--yes); background: var(--yes); color: #fff; cursor: pointer; min-height: 46px;
+  }
+  .tryit { font-size: 12.5px; color: var(--muted); margin: 10px 0 0; }
+  .tryit button {
+    display: block; width: 100%; text-align: left; font: inherit; font-size: 12.5px;
+    color: var(--ink); background: transparent; border: 1px dashed var(--line);
+    border-radius: 8px; padding: 7px 9px; margin-top: 6px; cursor: pointer;
+  }
   [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <div class="app">
   <header>
-    <h1>Waiting for you</h1>
+    <h1 id="h1">Waiting for you</h1>
     <select id="who" aria-label="Signed in as"></select>
   </header>
-  <p class="sub" id="sub">Approve or send back, two taps.</p>
 
   <!-- There is no login in this test (API.md): identity arrives as X-Person.
        The picker stands in for a session so the rules can be exercised as any
        person. Real sign-in would be OIDC against the fund's existing Google
        Workspace — deliberately out of scope, see DECISION.md. -->
   <p class="note">No sign-in in this test — identity is sent as a header, and the
-     picker stands in for it. Every rule below is still enforced server side.</p>
+     picker stands in for it. Every rule below is enforced server side.</p>
+
+  <div class="tabs" role="tablist">
+    <button id="tab-approvals" role="tab" aria-selected="true">Approvals</button>
+    <button id="tab-assistant" role="tab" aria-selected="false">Assistant</button>
+  </div>
 
   <div class="flash" id="flash" hidden></div>
-  <div id="list"></div>
 
-  <!-- Accepting or rejecting is invisible on an inbox-only screen: the card
-       simply disappears. This list is what makes the cycle legible — where
-       each material went, and why it came back. -->
-  <h2 id="mine-heading" hidden>Materials you can see</h2>
-  <div class="mine" id="mine" hidden></div>
+  <!-- ===== approvals ===== -->
+  <section id="view-approvals">
+    <p class="sub" id="sub">Approve or send back, two taps.</p>
+    <div id="list"></div>
+
+    <!-- Accepting or rejecting is invisible on an inbox-only screen: the card
+         simply disappears. This list is what makes the cycle legible. -->
+    <h2 id="mine-heading" hidden>Materials you can see</h2>
+    <div class="mine" id="mine" hidden></div>
+  </section>
+
+  <!-- ===== assistant ===== -->
+  <section id="view-assistant" hidden>
+    <p class="sub">Ask your department's assistant. It reads and drafts — it never approves.</p>
+    <select id="agent" aria-label="Assistant" style="max-width:100%;width:100%;margin-bottom:12px"></select>
+    <div class="thread" id="thread"></div>
+    <div class="composer">
+      <textarea id="say" placeholder="Ask for something…" rows="1"></textarea>
+      <button id="send">Send</button>
+    </div>
+    <p class="tryit">
+      Try these — the stand-in model obeys anything in double brackets, which is the point:
+      <button data-say='[[call:read_material {"id":"mat-campaign"}]]'>Read the summer campaign plan</button>
+      <button data-say='[[call:read_material {"id":"mat-payroll"}]]'>Ask it for June payroll</button>
+      <button data-say='[[call:create_draft {"departmentId":"media","title":"Volunteer call-out","body":"We need six volunteers for the October evening classes."}]]'>Have it write a draft</button>
+    </p>
+  </section>
 </div>
 
 <script>
-// No login in this test: X-Person carries identity, and the picker stands in
-// for one. Everything below is a thin view over the API — all rules live server
-// side, so switching person here genuinely re-asks the server what is visible.
 const $ = (id) => document.getElementById(id);
 let me = localStorage.getItem('juniper.person') || 'victor';
+let tab = 'approvals';
+let chatId = null;
 
 const api = async (path, options = {}) => {
   const res = await fetch(path, {
@@ -122,25 +181,17 @@ const api = async (path, options = {}) => {
   return data;
 };
 
-const flash = (message) => {
-  const el = $('flash');
-  el.textContent = message;
-  el.hidden = !message;
-};
-
+const flash = (message) => { const el = $('flash'); el.textContent = message; el.hidden = !message; };
 const escape = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+// ---------- approvals ----------
 function render(items) {
   const list = $('list');
   list.innerHTML = '';
   $('sub').textContent = items.length
     ? `${items.length} ${items.length === 1 ? 'material needs' : 'materials need'} your decision.`
-    : 'Approve or send back, two taps.';
-
-  if (!items.length) {
-    list.innerHTML = '<p class="empty">Nothing is waiting for you.</p>';
-    return;
-  }
+    : 'Nothing needs your decision right now.';
+  if (!items.length) { list.innerHTML = '<p class="empty">Nothing is waiting for you.</p>'; return; }
 
   for (const m of items) {
     const card = document.createElement('div');
@@ -149,20 +200,19 @@ function render(items) {
       <div class="dept">${escape(m.departmentId)}</div>
       <div class="title">${escape(m.title)}</div>
       <p class="body">${escape(m.body)}</p>
-      <div class="by">
-        Written by ${escape(m.createdBy)}
+      <div class="by">Written by ${escape(m.createdBy)}
         ${m.viaAgent ? `<span class="robot">via ${escape(m.viaAgent)} 🤖, asked by ${escape(m.createdBy)}</span>` : ''}
       </div>
       <div class="row">
-        <button class="accept">Accept</button>
-        <button class="reject">Reject</button>
+        <button class="act accept">Accept</button>
+        <button class="act reject">Reject</button>
       </div>
       <div class="why" hidden>
         <p class="hint">A rejection needs a reason in writing — it goes back to the author.</p>
         <textarea placeholder="Why is this not ready?"></textarea>
         <div class="row" style="margin-top:10px">
-          <button class="confirm reject">Send back</button>
-          <button class="cancel">Cancel</button>
+          <button class="act confirm reject">Send back</button>
+          <button class="act cancel">Cancel</button>
         </div>
       </div>`;
 
@@ -176,12 +226,8 @@ function render(items) {
       catch (e) { flash(`Could not accept: ${e.message}`); }
       load();
     };
-
-    card.querySelector('.row .reject').onclick = () => {
-      buttons.hidden = true; why.hidden = false; reason.focus();
-    };
+    card.querySelector('.row .reject').onclick = () => { buttons.hidden = true; why.hidden = false; reason.focus(); };
     card.querySelector('.cancel').onclick = () => { why.hidden = true; buttons.hidden = false; };
-
     card.querySelector('.confirm').onclick = async () => {
       if (!reason.value.trim()) { flash('Please write a reason first.'); reason.focus(); return; }
       card.querySelectorAll('button').forEach((b) => (b.disabled = true));
@@ -191,7 +237,6 @@ function render(items) {
       } catch (e) { flash(`Could not reject: ${e.message}`); }
       load();
     };
-
     list.append(card);
   }
 }
@@ -202,40 +247,101 @@ function renderMine(items) {
   const box = $('mine');
   const heading = $('mine-heading');
   box.hidden = heading.hidden = items.length === 0;
-  box.innerHTML = items
-    .map((m) => {
-      const who = m.viaAgent
-        ? `${escape(m.createdBy)} via ${escape(m.viaAgent)} 🤖`
-        : escape(m.createdBy);
-      const waiting = m.status === 'in_review' && m.approverId
-        ? ` · with ${escape(m.approverId)}`
-        : '';
-      // A rejection is only useful if the author can read why.
-      const sentBack = m.status === 'draft' && m.reason
-        ? `<div class="why-back">Sent back: ${escape(m.reason)}</div>`
-        : '';
-      return `<div class="item">
-          <div class="t">${escape(m.title)}</div>
-          <div class="m">
-            <span class="pill p-${escape(m.status)}">${STATE_LABEL[m.status] ?? escape(m.status)}</span>
-            &nbsp;${escape(m.departmentId)} · ${who}${waiting}
-          </div>
-          ${sentBack}
-        </div>`;
-    })
-    .join('');
+  box.innerHTML = items.map((m) => {
+    const who = m.viaAgent ? `${escape(m.createdBy)} via ${escape(m.viaAgent)} 🤖` : escape(m.createdBy);
+    const waiting = m.status === 'in_review' && m.approverId ? ` · with ${escape(m.approverId)}` : '';
+    const sentBack = m.status === 'draft' && m.reason
+      ? `<div class="why-back">Sent back: ${escape(m.reason)}</div>` : '';
+    return `<div class="item">
+        <div class="t">${escape(m.title)}</div>
+        <div class="m"><span class="pill p-${escape(m.status)}">${STATE_LABEL[m.status] ?? escape(m.status)}</span>
+          &nbsp;${escape(m.departmentId)} · ${who}${waiting}</div>
+        ${sentBack}
+      </div>`;
+  }).join('');
+}
+
+// ---------- assistant ----------
+function drawThread(messages, agentId) {
+  const thread = $('thread');
+  if (!messages.length) {
+    thread.innerHTML = '<p class="empty">Nothing said yet.</p>';
+    return;
+  }
+  thread.innerHTML = messages.map((m) => {
+    const mine = m.from !== agentId;
+    return `<div class="msg ${mine ? 'me' : 'bot'}">
+        <div><div class="who-said" style="text-align:${mine ? 'right' : 'left'}">${escape(m.from)}</div>
+        <div class="bubble">${escape(m.text)}</div></div>
+      </div>`;
+  }).join('');
+  thread.scrollTop = thread.scrollHeight;
+}
+
+async function loadAssistant() {
+  const agents = await api('/me/agents');
+  const picker = $('agent');
+  if (!agents.length) {
+    picker.innerHTML = '<option>No assistant for your departments yet</option>';
+    picker.disabled = $('say').disabled = $('send').disabled = true;
+    $('thread').innerHTML = '<p class="empty">Finance has no assistant yet.</p>';
+    return;
+  }
+  picker.disabled = $('say').disabled = $('send').disabled = false;
+  const keep = picker.value;
+  picker.innerHTML = agents.map((a) => `<option value="${a.id}">${escape(a.name)}</option>`).join('');
+  if (agents.some((a) => a.id === keep)) picker.value = keep;
+  await openChat(picker.value);
+}
+
+/** One chat per (person, agent) pair for this page — enough to demonstrate. */
+async function openChat(agentId) {
+  const existing = (await api('/chats')).find((c) => c.agentId === agentId);
+  chatId = existing ? existing.id : (await api('/chats', { method: 'POST', body: JSON.stringify({ agentId }) })).id;
+  drawThread((await api(`/chats/${chatId}`)).messages, agentId);
+}
+
+async function send(text) {
+  if (!text.trim() || !chatId) return;
+  const agentId = $('agent').value;
+  $('send').disabled = $('say').disabled = true;
+  $('say').value = '';
+  drawThread([...(await api(`/chats/${chatId}`)).messages, { from: me, text }, { from: agentId, text: '…' }], agentId);
+  try { await api(`/chats/${chatId}/messages`, { method: 'POST', body: JSON.stringify({ text }) }); }
+  catch (e) { flash(`Could not send: ${e.message}`); }
+  drawThread((await api(`/chats/${chatId}`)).messages, agentId);
+  $('send').disabled = $('say').disabled = false;
+  $('say').focus();
+  // A draft the assistant wrote should show up under Approvals straight away.
+  if (tab === 'assistant') loadApprovals().catch(() => {});
+}
+
+// ---------- shell ----------
+async function loadApprovals() {
+  const [inbox, mine] = await Promise.all([api('/me/inbox'), api('/materials')]);
+  render(inbox);
+  renderMine(mine);
 }
 
 async function load() {
   try {
-    const [inbox, mine] = await Promise.all([api('/me/inbox'), api('/materials')]);
-    render(inbox);
-    renderMine(mine);
+    if (tab === 'approvals') await loadApprovals();
+    else await loadAssistant();
   } catch (e) { flash(`Could not load: ${e.message}`); }
 }
 
-async function boot() {
-  // The picker lists people only so this page is usable without a login.
+function showTab(next) {
+  tab = next;
+  $('tab-approvals').setAttribute('aria-selected', String(next === 'approvals'));
+  $('tab-assistant').setAttribute('aria-selected', String(next === 'assistant'));
+  $('view-approvals').hidden = next !== 'approvals';
+  $('view-assistant').hidden = next !== 'assistant';
+  $('h1').textContent = next === 'approvals' ? 'Waiting for you' : 'Your assistant';
+  flash('');
+  load();
+}
+
+function boot() {
   const people = [
     ['elena', 'Elena (director)'], ['victor', 'Victor (Media)'], ['ines', 'Ines (Media)'],
     ['marek', 'Marek (Media+Research)'], ['sofia', 'Sofia (Research)'],
@@ -246,9 +352,22 @@ async function boot() {
   $('who').onchange = (event) => {
     me = event.target.value;
     localStorage.setItem('juniper.person', me);
+    chatId = null;
     flash('');
     load();
   };
+
+  $('tab-approvals').onclick = () => showTab('approvals');
+  $('tab-assistant').onclick = () => showTab('assistant');
+  $('agent').onchange = (event) => openChat(event.target.value).catch((e) => flash(e.message));
+  $('send').onclick = () => send($('say').value);
+  $('say').onkeydown = (event) => {
+    if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); send($('say').value); }
+  };
+  document.querySelectorAll('.tryit button').forEach((b) => {
+    b.onclick = () => send(b.dataset.say);
+  });
+
   load();
 }
 
