@@ -79,8 +79,18 @@ function systemPrompt(person: Person, agent: Agent): string {
   ].join(' ');
 }
 
-/** Runs one tool call with the asking person's rights, narrowed to the agent's. */
-function runTool(person: Person, agent: Agent, name: string, rawArguments: string): string {
+/**
+ * Runs one tool call with the asking person's rights, narrowed to the agent's.
+ * Every material handed back is recorded in `read`, so the turn can be checked
+ * again before anything is said out loud.
+ */
+function runTool(
+  person: Person,
+  agent: Agent,
+  name: string,
+  rawArguments: string,
+  read: string[],
+): string {
   let args: Record<string, unknown> = {};
   try {
     args = rawArguments ? (JSON.parse(rawArguments) as Record<string, unknown>) : {};
@@ -98,6 +108,7 @@ function runTool(person: Person, agent: Agent, name: string, rawArguments: strin
       if (!material || !canAgentReadMaterial(person, agent, material, store.departments())) {
         return REFUSAL;
       }
+      read.push(material.id);
       return `${material.title}\n\n${material.body}`;
     }
 
@@ -118,6 +129,7 @@ function runTool(person: Person, agent: Agent, name: string, rawArguments: strin
       const scope = agentScope(person, agent, store.departments());
       const visible = store.materials().filter((m) => scope.includes(m.departmentId));
       if (!visible.length) return 'There are no materials available in this conversation.';
+      read.push(...visible.map((m) => m.id));
       return visible.map((m) => `${m.id} — ${m.title} [${m.status}]`).join('\n');
     }
 
@@ -126,6 +138,18 @@ function runTool(person: Person, agent: Agent, name: string, rawArguments: strin
     default:
       return `There is no tool called ${name}. I cannot do that.`;
   }
+}
+
+/**
+ * Is everything this turn leaned on still readable, right now, by this person
+ * through this agent? Membership can change while the model is thinking.
+ */
+export function stillReadable(person: Person, agent: Agent, sources: string[]): boolean {
+  const departments = store.departments();
+  return sources.every((id) => {
+    const material = store.findMaterial(id);
+    return !!material && canAgentReadMaterial(person, agent, material, departments);
+  });
 }
 
 /** Sends one message and returns the agent's reply, after any tool work. */
@@ -142,6 +166,7 @@ export async function respond(chat: Chat, person: Person, agent: Agent, text: st
     ),
   ];
 
+  const read: string[] = [];
   let reply = '';
   for (let step = 0; step < MAX_STEPS; step++) {
     const message = await complete(conversation, TOOLS);
@@ -158,13 +183,25 @@ export async function respond(chat: Chat, person: Person, agent: Agent, text: st
         role: 'tool',
         tool_call_id: call.id,
         name: call.function.name,
-        content: runTool(person, agent, call.function.name, call.function.arguments),
+        content: runTool(person, agent, call.function.name, call.function.arguments, read),
       });
     }
   }
 
   if (!reply) reply = 'I could not finish that. Please try asking a different way.';
-  chat.messages.push({ from: agent.id, text: reply });
+
+  // The tool calls above were each authorised when they ran, but a model turn
+  // takes time and membership can be withdrawn inside it. The brief allows
+  // either a refusal or an answer that holds nothing — never an answer that
+  // still holds the material.
+  const sources = [...new Set(read)];
+  if (sources.length && !stillReadable(person, agent, sources)) {
+    const withheld = REFUSAL;
+    chat.messages.push({ from: agent.id, text: withheld });
+    return withheld;
+  }
+
+  chat.messages.push({ from: agent.id, text: reply, ...(sources.length ? { sources } : {}) });
   return reply;
 }
 

@@ -37,6 +37,17 @@ export interface Material {
 export interface ChatMessage {
   from: string;
   text: string;
+  /**
+   * Materials this message drew on, when an agent wrote it.
+   *
+   * A transcript outlives the access that produced it: the agent was allowed
+   * to read the material at the time, and the words are still sitting in the
+   * chat afterwards. Recording the source lets the transcript be re-checked on
+   * every read, so "everything of that department closes for them at that
+   * moment — open chats too" holds for what was already said, not only for
+   * what is said next.
+   */
+  sources?: string[];
 }
 
 /**

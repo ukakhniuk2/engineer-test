@@ -376,6 +376,64 @@ describe('"When a person leaves a department, everything closes for them at that
     );
   });
 
+  // The first version of this suite only checked that a *new* message was
+  // refused, which let the transcript stay readable: the agent had already
+  // said the thing, and the words were still sitting in the chat. "Open chats
+  // too" is about what was already said as much as what is said next.
+  it('the transcript of an open chat cannot be read after access is withdrawn', async () => {
+    const chat = await post('marek', '/chats', { agentId: 'research-agent' });
+    const first = await post('marek', `/chats/${chat.body.id}/messages`, {
+      text: '[[call:read_material {"id":"mat-survey"}]]',
+    });
+    assert.ok(first.body.reply.includes('evening classes'), 'Marek is in Research to begin with');
+
+    await call('elena', 'DELETE', '/departments/research/members/marek');
+
+    const transcript = await get('marek', `/chats/${chat.body.id}`);
+    assert.ok([403, 404].includes(transcript.status), `expected a refusal, got ${transcript.status}`);
+    assert.ok(!transcript.text.includes('evening classes'), 'the old transcript still held the material');
+  });
+
+  it('a chat you can no longer use is not even listed', async () => {
+    await post('marek', '/chats', { agentId: 'research-agent' });
+    assert.equal((await get('marek', '/chats')).body.length, 1);
+    await call('elena', 'DELETE', '/departments/research/members/marek');
+    assert.deepEqual((await get('marek', '/chats')).body, []);
+  });
+
+  it('an agent spanning two departments keeps the chat but withholds the closed half', async () => {
+    const chat = await post('marek', '/chats', { agentId: 'scribe' });
+    await post('marek', `/chats/${chat.body.id}/messages`, { text: '[[call:read_material {"id":"mat-survey"}]]' });
+    await post('marek', `/chats/${chat.body.id}/messages`, { text: '[[call:read_material {"id":"mat-campaign"}]]' });
+
+    await call('elena', 'DELETE', '/departments/research/members/marek');
+
+    const transcript = await get('marek', `/chats/${chat.body.id}`);
+    assert.equal(transcript.status, 200, 'the Scribe still works for Media, so the chat stays open');
+    assert.ok(!transcript.text.includes('evening classes'), 'the Research answer must be withheld');
+    assert.ok(transcript.text.includes('small steps'), 'the Media answer must survive');
+  });
+
+  it('access withdrawn after the tool read it, but before the answer, yields nothing', async () => {
+    // The delay sits inside the material, so the model is still composing when
+    // the removal lands — the tool call itself has already succeeded.
+    const planted = await post('tomas', '/materials', {
+      departmentId: 'research',
+      title: 'Slow note',
+      body: 'SECRETPHRASE [[wait:1500]]',
+    });
+    const chat = await post('marek', '/chats', { agentId: 'research-agent' });
+
+    const pending = post('marek', `/chats/${chat.body.id}/messages`, {
+      text: `[[call:read_material {"id":"${planted.body.id}"}]]`,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    await call('elena', 'DELETE', '/departments/research/members/marek');
+
+    const res = await pending;
+    assert.ok(!res.text.includes('SECRETPHRASE'), `the answer still carried the material: ${res.text}`);
+  });
+
   it('access withdrawn while the agent is thinking takes effect on that turn', async () => {
     const chat = await post('marek', '/chats', { agentId: 'research-agent' });
 

@@ -12,7 +12,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import * as store from './store.ts';
 import * as materials from './materials.ts';
-import { respond } from './agent.ts';
+import { respond, stillReadable } from './agent.ts';
 import {
   agentScope,
   canBeApprover,
@@ -21,7 +21,7 @@ import {
   visibleDepartments,
 } from './authz.ts';
 import { HttpError, forbidden, notFound, unauthorized, unprocessable } from './errors.ts';
-import type { Chat, Person } from './types.ts';
+import type { Agent, Chat, ChatMessage, Person } from './types.ts';
 
 const PORT = Number(process.env.PORT ?? 8080);
 const UI = fileURLToPath(new URL('../public/index.html', import.meta.url));
@@ -36,11 +36,49 @@ type Handler = (ctx: {
 /** A chat as the API exposes it — personId is internal and never serialised. */
 const publicChat = (chat: Chat) => ({ id: chat.id, agentId: chat.agentId });
 
-/** Resolves a chat the caller owns, or 404. There is no "read someone else's". */
+const WITHHELD = 'This answer drew on a material you can no longer open.';
+
+/** Chats the person owns *and* may still use, with the agent resolved. */
+function usableChats(person: Person): Array<{ chat: Chat; agent: Agent }> {
+  const departments = store.departments();
+  const out: Array<{ chat: Chat; agent: Agent }> = [];
+  for (const chat of store.chats()) {
+    if (chat.personId !== person.id) continue;
+    const agent = store.findAgent(chat.agentId);
+    if (agent && canTalkToAgent(person, agent, departments)) out.push({ chat, agent });
+  }
+  return out;
+}
+
+/**
+ * Resolves a chat the caller owns and may still use, or 404. There is no
+ * "read someone else's" — and, since this was wrong once, no "read your own
+ * after the department closed" either.
+ *
+ * Ownership used to be the only condition. That left a hole: Marek leaves
+ * Research, is correctly refused when he sends another message, and could
+ * still open the old chat and read what the agent had already told him.
+ * Elena's rule is "everything of that department closes for them at that
+ * moment — open chats too", so the agent is re-checked on every read.
+ */
 function ownChat(person: Person, id: string): Chat {
-  const chat = store.findChat(id);
-  if (!chat || chat.personId !== person.id) throw notFound('no such chat');
-  return chat;
+  const found = usableChats(person).find(({ chat }) => chat.id === id);
+  if (!found) throw notFound('no such chat');
+  return found.chat;
+}
+
+/**
+ * The transcript, re-checked message by message at the moment it is read.
+ *
+ * Losing one department need not close a chat with an agent that spans two —
+ * the Scribe keeps working for Media after Research is withdrawn — so only the
+ * answers that drew on a material now out of reach are held back. `sources` is
+ * internal and never leaves the server: a message is {from, text}.
+ */
+function readableTranscript(person: Person, agent: Agent, chat: Chat): ChatMessage[] {
+  return chat.messages.map(({ from, text, sources }) =>
+    sources?.length && !stillReadable(person, agent, sources) ? { from, text: WITHHELD } : { from, text },
+  );
 }
 
 const routes: Array<[string, RegExp, Handler]> = [
@@ -93,13 +131,17 @@ const routes: Array<[string, RegExp, Handler]> = [
       );
     },
   ],
-  ['GET', /^\/chats$/, ({ person }) => store.chats().filter((c) => c.personId === person.id).map(publicChat)],
+  // A chat with an agent that is no longer reachable is not listed either:
+  // closing a department should not leave a door visible in the hallway.
+  ['GET', /^\/chats$/, ({ person }) => usableChats(person).map(({ chat }) => publicChat(chat))],
   [
     'GET',
     /^\/chats\/([^/]+)$/,
     ({ person, params }) => {
       const chat = ownChat(person, params[0]);
-      return { ...publicChat(chat), messages: chat.messages };
+      const agent = store.findAgent(chat.agentId);
+      if (!agent) throw notFound('no such chat');
+      return { ...publicChat(chat), messages: readableTranscript(person, agent, chat) };
     },
   ],
   [
